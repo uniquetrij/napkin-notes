@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
-  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3
+  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3, WrapText
 } from 'lucide-react';
 import {
   Tooltip,
@@ -12,7 +12,12 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 
-const EditorToolbar = () => {
+interface EditorToolbarProps {
+    onWrapTextToggle: () => void;
+    isTextWrap: boolean;
+}
+
+const EditorToolbar = ({ onWrapTextToggle, isTextWrap }: EditorToolbarProps) => {
   const execCmd = (command: string, value?: string) => {
     document.execCommand(command, false, value);
   };
@@ -34,13 +39,13 @@ const EditorToolbar = () => {
     { icon: Code, cmd: 'formatBlock', val: 'pre', name: 'Code Block' },
   ];
 
-  const TooltipButton = ({ command, children }: { command: {icon: React.ElementType, name: string, cmd: string, val?: string}, children: React.ReactNode }) => (
+  const TooltipButton = ({ command, children }: { command?: {icon: React.ElementType, name: string, cmd?: string, val?: string}, children: React.ReactNode }) => (
     <Tooltip>
       <TooltipTrigger asChild>
         {children}
       </TooltipTrigger>
       <TooltipContent>
-        <p>{command.name}</p>
+        <p>{command?.name}</p>
       </TooltipContent>
     </Tooltip>
   );
@@ -63,6 +68,12 @@ const EditorToolbar = () => {
             </Button>
           </TooltipButton>
         ))}
+        <Separator orientation="vertical" className="h-6 mx-1" />
+        <TooltipButton command={{name: 'Toggle Text Wrap'}}>
+            <Button variant={isTextWrap ? "secondary" : "ghost"} size="icon" onClick={onWrapTextToggle} aria-label="Toggle Text Wrap">
+                <WrapText className="h-4 w-4" />
+            </Button>
+        </TooltipButton>
       </div>
     </TooltipProvider>
   );

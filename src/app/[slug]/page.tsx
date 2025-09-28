@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getNote, saveNote } from '@/lib/db';
 import Editor from '@/components/editor/editor';
-import AiSuggestions from '@/components/ai/ai-suggestions';
 import { Button } from '@/components/ui/button';
 import { Home, Share2, Users } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -97,8 +96,8 @@ export default function NotePage() {
         </div>
       </aside>
 
-      <main className="flex-1 flex justify-center py-8 px-4 sm:px-8 bg-background">
-        <div className="w-full max-w-4xl flex flex-col">
+      <main className="flex-1 flex py-8 px-4 sm:px-8 bg-background">
+        <div className="w-full flex flex-col">
           {isLoading ? (
             <div className="space-y-4 pt-16">
               <Skeleton className="h-8 w-1/4" />
@@ -113,10 +112,6 @@ export default function NotePage() {
           )}
         </div>
       </main>
-
-      <aside className="w-80 border-l bg-card hidden lg:block">
-        <AiSuggestions content={content} />
-      </aside>
     </div>
   );
 }
