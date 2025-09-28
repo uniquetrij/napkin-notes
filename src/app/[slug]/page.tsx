@@ -2,20 +2,13 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, onSnapshot, setDoc, serverTimestamp, getDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/in-memory-db';
 import Editor from '@/components/editor/editor';
 import AiSuggestions from '@/components/ai/ai-suggestions';
 import { Button } from '@/components/ui/button';
 import { Home, Share2, Users } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-
-type NoteData = {
-  content: string;
-  createdAt?: any;
-  updatedAt?: any;
-};
 
 export default function NotePage() {
   const params = useParams();
@@ -27,67 +20,31 @@ export default function NotePage() {
   const [isLoading, setIsLoading] = useState(true);
 
   const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
-  const docRef = useRef(slug ? doc(db, 'notes', slug) : null);
-  const isUpdatingFromDb = useRef(false);
-  const localEditorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!slug) return;
-
-    docRef.current = doc(db, 'notes', slug);
-
-    const unsubscribe = onSnapshot(docRef.current, (doc) => {
-      setIsLoading(false);
-      if (doc.exists()) {
-        const data = doc.data() as NoteData;
-        const remoteContent = data.content;
-        
-        if (localEditorRef.current && localEditorRef.current.innerHTML !== remoteContent) {
-           isUpdatingFromDb.current = true;
-           setContent(remoteContent);
+    
+    setIsLoading(true);
+    // Simulate loading from DB
+    setTimeout(() => {
+        const initialContent = db.get(slug) ?? '';
+        setContent(initialContent);
+        if(!db.has(slug)) {
+            db.set(slug, initialContent);
         }
-      } else {
-         // Document doesn't exist, create it on first load
-         setDoc(docRef.current, { content: '', createdAt: serverTimestamp() });
-         setContent('');
-      }
-    }, (error) => {
-      console.error("Error fetching document: ", error);
-      toast({
-        title: "Error",
-        description: "Could not load the note. Please try again.",
-        variant: "destructive",
-      });
-      setIsLoading(false);
-    });
+        setIsLoading(false);
+    }, 200);
 
-    return () => unsubscribe();
-  }, [slug, toast]);
+  }, [slug]);
 
 
-  const saveContent = useCallback(async (newContent: string) => {
-    if (!docRef.current) return;
-    try {
-      await setDoc(docRef.current, {
-        content: newContent,
-        updatedAt: serverTimestamp(),
-      }, { merge: true });
-    } catch (error) {
-      console.error("Error saving document: ", error);
-      toast({
-        title: "Error",
-        description: "Could not save your changes.",
-        variant: "destructive",
-      });
+  const saveContent = useCallback((newContent: string) => {
+    if (slug) {
+        db.set(slug, newContent);
     }
-  }, [toast]);
+  }, [slug]);
 
   const handleContentChange = useCallback((newContent: string) => {
-    if (isUpdatingFromDb.current) {
-        isUpdatingFromDb.current = false;
-        return;
-    }
-    
     setContent(newContent);
     
     if (debounceTimeout.current) {
@@ -135,7 +92,6 @@ export default function NotePage() {
             <Editor
               content={content}
               onChange={handleContentChange}
-              editorRef={localEditorRef}
             />
           )}
         </div>
