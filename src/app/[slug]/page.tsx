@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { getNote, saveNote, renameNote, deleteNote } from '@/lib/db';
 import Editor from '@/components/editor/editor';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Home, Share2, Users, Edit, Trash2 } from 'lucide-react';
+import { Home, Share2, Users, Edit, Trash2, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -123,6 +123,27 @@ export default function NotePage() {
     });
   };
 
+  const handleDownload = () => {
+    // Create a temporary div to strip HTML tags for plain text download
+    const tempDiv = document.createElement("div");
+    tempDiv.innerHTML = content;
+    const textContent = tempDiv.textContent || tempDiv.innerText || "";
+    
+    const blob = new Blob([textContent], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slug}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast({
+      title: "Downloading note...",
+      description: `Your note "${slug}" is being downloaded as a text file.`,
+    });
+  };
+
   const handleRename = async () => {
     if (!newSlug || newSlug === slug) {
       return;
@@ -205,6 +226,9 @@ export default function NotePage() {
         </AlertDialog>
         <Button variant="ghost" size="icon" onClick={handleShare} title="Share Note">
           <Share2 className="h-5 w-5" />
+        </Button>
+        <Button variant="ghost" size="icon" onClick={handleDownload} title="Download Note">
+          <Download className="h-5 w-5" />
         </Button>
         <div className="flex-grow"></div>
         <div className="relative" title="You are online">
