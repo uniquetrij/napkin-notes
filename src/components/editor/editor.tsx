@@ -44,7 +44,6 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
         className="prose prose-slate dark:prose-invert max-w-none flex-1 p-6 rounded-b-lg focus:outline-none"
         style={{ minHeight: '500px' }}
         data-placeholder="Start writing..."
-        dangerouslySetInnerHTML={{ __html: content }}
       >
       </div>
     </div>
