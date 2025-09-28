@@ -1,9 +1,10 @@
 import type {NextConfig} from 'next';
 
 const useContextMenu = process.env.USE_CONTEXT_PATH === 'true';
+const contextPath = process.env.CONTEXT_PATH || '';
 
 const nextConfig: NextConfig = {
-  basePath: useContextMenu ? '/napkin' : '',
+  basePath: useContextMenu ? contextPath : '',
   /* config options here */
   typescript: {
     ignoreBuildErrors: true,
