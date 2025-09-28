@@ -9,6 +9,8 @@ import { Home, Share2, Users } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 
+const POLLING_INTERVAL = 2000; // 2 seconds
+
 export default function NotePage() {
   const params = useParams();
   const router = useRouter();
@@ -17,9 +19,11 @@ export default function NotePage() {
 
   const [content, setContent] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isTyping, setIsTyping] = useState(false);
 
   const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
 
+  // Fetch initial content
   useEffect(() => {
     if (!slug) return;
 
@@ -41,8 +45,25 @@ export default function NotePage() {
     };
 
     fetchContent();
-
   }, [slug, toast]);
+
+  // Polling for real-time updates
+  useEffect(() => {
+    if (!slug || isTyping) return;
+
+    const intervalId = setInterval(async () => {
+      try {
+        const remoteContent = await getNote(slug);
+        if (remoteContent !== null && remoteContent !== content) {
+          setContent(remoteContent);
+        }
+      } catch (error) {
+        console.error("Error polling for content:", error);
+      }
+    }, POLLING_INTERVAL);
+
+    return () => clearInterval(intervalId);
+  }, [slug, content, isTyping]);
 
 
   const saveContent = useCallback(async (newContent: string) => {
@@ -56,11 +77,14 @@ export default function NotePage() {
           title: "Error saving",
           description: "Could not save your changes.",
         });
+      } finally {
+        setIsTyping(false);
       }
     }
   }, [slug, toast]);
 
   const handleContentChange = useCallback((newContent: string) => {
+    setIsTyping(true);
     setContent(newContent);
     
     if (debounceTimeout.current) {
