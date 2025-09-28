@@ -124,23 +124,18 @@ export default function NotePage() {
   };
 
   const handleDownload = () => {
-    // Create a temporary div to strip HTML tags for plain text download
-    const tempDiv = document.createElement("div");
-    tempDiv.innerHTML = content;
-    const textContent = tempDiv.textContent || tempDiv.innerText || "";
-    
-    const blob = new Blob([textContent], { type: 'text/plain' });
+    const blob = new Blob([content], { type: 'text/html' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${slug}.txt`;
+    a.download = `${slug}.html`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     toast({
       title: "Downloading note...",
-      description: `Your note "${slug}" is being downloaded as a text file.`,
+      description: `Your note "${slug}" is being downloaded as an HTML file.`,
     });
   };
 
