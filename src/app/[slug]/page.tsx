@@ -2,13 +2,15 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { db } from '@/lib/in-memory-db';
 import Editor from '@/components/editor/editor';
 import AiSuggestions from '@/components/ai/ai-suggestions';
 import { Button } from '@/components/ui/button';
 import { Home, Share2, Users } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+
+// Simple client-side in-memory database for notes
+const notes = new Map<string, string>();
 
 export default function NotePage() {
   const params = useParams();
@@ -27,10 +29,10 @@ export default function NotePage() {
     setIsLoading(true);
     // Simulate loading from DB
     setTimeout(() => {
-        const initialContent = db.get(slug) ?? '';
+        const initialContent = notes.get(slug) ?? '';
         setContent(initialContent);
-        if(!db.has(slug)) {
-            db.set(slug, initialContent);
+        if(!notes.has(slug)) {
+            notes.set(slug, initialContent);
         }
         setIsLoading(false);
     }, 200);
@@ -40,7 +42,7 @@ export default function NotePage() {
 
   const saveContent = useCallback((newContent: string) => {
     if (slug) {
-        db.set(slug, newContent);
+        notes.set(slug, newContent);
     }
   }, [slug]);
 
