@@ -2,12 +2,24 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getNote, saveNote } from '@/lib/db';
+import { getNote, saveNote, renameNote, deleteNote } from '@/lib/db';
 import Editor from '@/components/editor/editor';
 import { Button } from '@/components/ui/button';
-import { Home, Share2, Users } from 'lucide-react';
+import { Home, Share2, Users, Edit, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { Input } from "@/components/ui/input"
 
 const POLLING_INTERVAL = 2000; // 2 seconds
 
@@ -20,18 +32,27 @@ export default function NotePage() {
   const [content, setContent] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
   const [isTyping, setIsTyping] = useState(false);
+  const [newSlug, setNewSlug] = useState(slug);
+  const [showRename, setShowRename] = useState(false);
+
 
   const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
 
   // Fetch initial content
   useEffect(() => {
     if (!slug) return;
+    setNewSlug(slug);
 
     const fetchContent = async () => {
       setIsLoading(true);
       try {
         const noteContent = await getNote(slug);
-        setContent(noteContent || '');
+        if (noteContent === null) {
+          // If the note doesn't exist, treat it as a new note.
+          setContent('');
+        } else {
+          setContent(noteContent || '');
+        }
       } catch (error) {
         console.error("Error fetching note:", error);
         toast({
@@ -104,12 +125,67 @@ export default function NotePage() {
     });
   };
 
+  const handleRename = async () => {
+    if (!newSlug || newSlug === slug) {
+      setShowRename(false);
+      return;
+    }
+    const res = await renameNote(slug, newSlug);
+    if (res.success) {
+      toast({
+        title: "Note renamed!",
+        description: `Renamed from "${slug}" to "${newSlug}".`,
+      });
+      router.push(`/${newSlug}`);
+    } else {
+      toast({
+        variant: "destructive",
+        title: "Error renaming note",
+        description: res.message,
+      });
+      setNewSlug(slug);
+    }
+    setShowRename(false);
+  };
+  
+  const handleDelete = async () => {
+    await deleteNote(slug);
+    toast({
+      title: "Note deleted!",
+      description: `The note "${slug}" has been deleted.`,
+    });
+    router.push('/');
+  };
+
   return (
     <div className="flex min-h-screen">
       <aside className="w-16 bg-card border-r flex flex-col items-center py-4 space-y-4">
         <Button variant="ghost" size="icon" onClick={() => router.push('/')} title="Home">
           <Home className="h-5 w-5" />
         </Button>
+        <Button variant="ghost" size="icon" onClick={() => setShowRename(true)} title="Rename Note">
+          <Edit className="h-5 w-5" />
+        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="ghost" size="icon" title="Delete Note">
+              <Trash2 className="h-5 w-5 text-destructive" />
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This action cannot be undone. This will permanently delete the
+                note titled "{slug}".
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDelete} className={buttonVariants({ variant: "destructive" })}>Delete</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <Button variant="ghost" size="icon" onClick={handleShare} title="Share Note">
           <Share2 className="h-5 w-5" />
         </Button>
@@ -120,10 +196,21 @@ export default function NotePage() {
         </div>
       </aside>
 
-      <main className="flex-1 flex py-8 px-4 sm:px-8 bg-background">
-        <div className="w-full flex flex-col">
+      <main className="flex-1 flex flex-col py-8 px-4 sm:px-8 bg-background">
+        {showRename && (
+          <div className="flex items-center gap-2 mb-4 max-w-md">
+            <Input 
+              value={newSlug} 
+              onChange={(e) => setNewSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+              onKeyDown={(e) => e.key === 'Enter' && handleRename()}
+            />
+            <Button onClick={handleRename}>Rename</Button>
+            <Button variant="ghost" onClick={() => {setShowRename(false); setNewSlug(slug);}}>Cancel</Button>
+          </div>
+        )}
+        <div className="w-full flex-1 flex flex-col">
           {isLoading ? (
-            <div className="space-y-4 pt-16">
+            <div className="space-y-4 pt-4">
               <Skeleton className="h-8 w-1/4" />
               <Skeleton className="h-6 w-full" />
               <Skeleton className="h-64 w-full" />
@@ -132,6 +219,7 @@ export default function NotePage() {
             <Editor
               content={content}
               onChange={handleContentChange}
+              className="flex-1"
             />
           )}
         </div>
