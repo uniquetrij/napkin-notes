@@ -1,0 +1,71 @@
+'use client';
+
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import {
+  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3
+} from 'lucide-react';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+
+const EditorToolbar = () => {
+  const execCmd = (command: string, value?: string) => {
+    document.execCommand(command, false, value);
+  };
+
+  const commands = [
+    { icon: Bold, cmd: 'bold', name: 'Bold' },
+    { icon: Italic, cmd: 'italic', name: 'Italic' },
+    { icon: Underline, cmd: 'underline', name: 'Underline' },
+    { icon: Strikethrough, cmd: 'strikethrough', name: 'Strikethrough' },
+  ];
+  
+  const blockCommands = [
+    { icon: Heading1, cmd: 'formatBlock', val: 'h1', name: 'Heading 1'},
+    { icon: Heading2, cmd: 'formatBlock', val: 'h2', name: 'Heading 2'},
+    { icon: Heading3, cmd: 'formatBlock', val: 'h3', name: 'Heading 3'},
+    { icon: List, cmd: 'insertUnorderedList', name: 'Bullet List' },
+    { icon: ListOrdered, cmd: 'insertOrderedList', name: 'Numbered List' },
+    { icon: Quote, cmd: 'formatBlock', val: 'blockquote', name: 'Quote' },
+    { icon: Code, cmd: 'formatBlock', val: 'pre', name: 'Code Block' },
+  ];
+
+  const TooltipButton = ({ command, children }: { command: {icon: React.ElementType, name: string, cmd: string, val?: string}, children: React.ReactNode }) => (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>
+        <p>{command.name}</p>
+      </TooltipContent>
+    </Tooltip>
+  );
+
+  return (
+    <TooltipProvider>
+      <div className="p-2 border-b bg-transparent flex items-center gap-1 flex-wrap">
+        {commands.map(c => (
+          <TooltipButton key={c.cmd} command={c}>
+            <Button variant="ghost" size="icon" onClick={() => execCmd(c.cmd)} aria-label={c.name}>
+              <c.icon className="h-4 w-4" />
+            </Button>
+          </TooltipButton>
+        ))}
+        <Separator orientation="vertical" className="h-6 mx-1" />
+        {blockCommands.map(c => (
+           <TooltipButton key={c.name} command={c}>
+            <Button variant="ghost" size="icon" onClick={() => execCmd(c.cmd, c.val)} aria-label={c.name}>
+              <c.icon className="h-4 w-4" />
+            </Button>
+          </TooltipButton>
+        ))}
+      </div>
+    </TooltipProvider>
+  );
+};
+
+export default EditorToolbar;
