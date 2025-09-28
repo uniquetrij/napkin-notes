@@ -2,15 +2,14 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import Editor from '@/components/editor/editor';
 import AiSuggestions from '@/components/ai/ai-suggestions';
 import { Button } from '@/components/ui/button';
 import { Home, Share2, Users } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-
-// Simple client-side in-memory database for notes
-const notes = new Map<string, string>();
 
 export default function NotePage() {
   const params = useParams();
@@ -25,26 +24,52 @@ export default function NotePage() {
 
   useEffect(() => {
     if (!slug) return;
-    
-    setIsLoading(true);
-    // Simulate loading from DB
-    setTimeout(() => {
-        const initialContent = notes.get(slug) ?? '';
-        setContent(initialContent);
-        if(!notes.has(slug)) {
-            notes.set(slug, initialContent);
+
+    const fetchContent = async () => {
+      setIsLoading(true);
+      try {
+        const noteRef = doc(db, 'notes', slug);
+        const docSnap = await getDoc(noteRef);
+
+        if (docSnap.exists()) {
+          setContent(docSnap.data().content);
+        } else {
+          // If the note doesn't exist, we can start with empty content
+          // and it will be created on the first save.
+          setContent('');
         }
+      } catch (error) {
+        console.error("Error fetching note:", error);
+        toast({
+          variant: "destructive",
+          title: "Error loading note",
+          description: "Could not retrieve the note from the database.",
+        });
+      } finally {
         setIsLoading(false);
-    }, 200);
+      }
+    };
 
-  }, [slug]);
+    fetchContent();
+
+  }, [slug, toast]);
 
 
-  const saveContent = useCallback((newContent: string) => {
+  const saveContent = useCallback(async (newContent: string) => {
     if (slug) {
-        notes.set(slug, newContent);
+      try {
+        const noteRef = doc(db, 'notes', slug);
+        await setDoc(noteRef, { content: newContent });
+      } catch (error) {
+        console.error("Error saving note:", error);
+        toast({
+          variant: "destructive",
+          title: "Error saving",
+          description: "Could not save your changes.",
+        });
+      }
     }
-  }, [slug]);
+  }, [slug, toast]);
 
   const handleContentChange = useCallback((newContent: string) => {
     setContent(newContent);
