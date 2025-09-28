@@ -2,8 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { getNote, saveNote } from '@/lib/db';
 import Editor from '@/components/editor/editor';
 import AiSuggestions from '@/components/ai/ai-suggestions';
 import { Button } from '@/components/ui/button';
@@ -28,16 +27,8 @@ export default function NotePage() {
     const fetchContent = async () => {
       setIsLoading(true);
       try {
-        const noteRef = doc(db, 'notes', slug);
-        const docSnap = await getDoc(noteRef);
-
-        if (docSnap.exists()) {
-          setContent(docSnap.data().content);
-        } else {
-          // If the note doesn't exist, we can start with empty content
-          // and it will be created on the first save.
-          setContent('');
-        }
+        const noteContent = await getNote(slug);
+        setContent(noteContent || '');
       } catch (error) {
         console.error("Error fetching note:", error);
         toast({
@@ -58,8 +49,7 @@ export default function NotePage() {
   const saveContent = useCallback(async (newContent: string) => {
     if (slug) {
       try {
-        const noteRef = doc(db, 'notes', slug);
-        await setDoc(noteRef, { content: newContent });
+        await saveNote(slug, newContent);
       } catch (error) {
         console.error("Error saving note:", error);
         toast({
