@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
-  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3, WrapText
+  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3, WrapText, Subscript, Superscript, Indent, Outdent, Minus, RemoveFormatting
 } from 'lucide-react';
 import {
   Tooltip,
@@ -27,6 +27,8 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap }: EditorToolbarProps) => 
     { icon: Italic, cmd: 'italic', name: 'Italic' },
     { icon: Underline, cmd: 'underline', name: 'Underline' },
     { icon: Strikethrough, cmd: 'strikethrough', name: 'Strikethrough' },
+    { icon: Superscript, cmd: 'superscript', name: 'Superscript' },
+    { icon: Subscript, cmd: 'subscript', name: 'Subscript' },
   ];
   
   const blockCommands = [
@@ -38,6 +40,13 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap }: EditorToolbarProps) => 
     { icon: Quote, cmd: 'formatBlock', val: 'blockquote', name: 'Quote' },
     { icon: Code, cmd: 'formatBlock', val: 'pre', name: 'Code Block' },
   ];
+  
+  const utilityCommands = [
+    { icon: Outdent, cmd: 'outdent', name: 'Outdent' },
+    { icon: Indent, cmd: 'indent', name: 'Indent' },
+    { icon: Minus, cmd: 'insertHorizontalRule', name: 'Horizontal Rule' },
+    { icon: RemoveFormatting, cmd: 'removeFormat', name: 'Clear Formatting'},
+  ]
 
   const TooltipButton = ({ command, children }: { command?: {icon: React.ElementType, name: string, cmd?: string, val?: string}, children: React.ReactNode }) => (
     <Tooltip>
@@ -64,6 +73,14 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap }: EditorToolbarProps) => 
         {blockCommands.map(c => (
            <TooltipButton key={c.name} command={c}>
             <Button variant="ghost" size="icon" onClick={() => execCmd(c.cmd, c.val)} aria-label={c.name}>
+              <c.icon className="h-4 w-4" />
+            </Button>
+          </TooltipButton>
+        ))}
+        <Separator orientation="vertical" className="h-6 mx-1" />
+        {utilityCommands.map(c => (
+          <TooltipButton key={c.cmd} command={c}>
+            <Button variant="ghost" size="icon" onClick={() => execCmd(c.cmd)} aria-label={c.name}>
               <c.icon className="h-4 w-4" />
             </Button>
           </TooltipButton>
