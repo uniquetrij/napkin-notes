@@ -40,7 +40,7 @@ export default function Home() {
         <Logo />
         <h1 className="text-5xl font-headline font-bold mt-4 text-foreground">Napkin</h1>
         <p className="mt-2 text-lg text-muted-foreground max-w-md">
-          Your digital napkin for quick notes and ideas.
+          Your digital canvas for quick notes and fleeting thoughts.
         </p>
       </div>
 

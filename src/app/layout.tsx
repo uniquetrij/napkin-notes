@@ -6,7 +6,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 
 export const metadata: Metadata = {
   title: 'Napkin',
-  description: 'Your digital napkin for quick notes and ideas.',
+  description: 'Your digital canvas for quick notes and fleeting thoughts.',
 };
 
 export default function RootLayout({
