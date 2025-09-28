@@ -38,9 +38,9 @@ export default function Home() {
     <main className="flex min-h-screen flex-col items-center justify-center p-8 bg-background">
       <div className="flex flex-col items-center text-center mb-12">
         <Logo />
-        <h1 className="text-5xl font-headline font-bold mt-4 text-foreground">Fleeting Quill</h1>
+        <h1 className="text-5xl font-headline font-bold mt-4 text-foreground">Napkin</h1>
         <p className="mt-2 text-lg text-muted-foreground max-w-md">
-          Your collaborative canvas for instant ideas. Real-time, shareable, and AI-enhanced.
+          Your digital napkin for quick notes and ideas.
         </p>
       </div>
 
@@ -76,7 +76,7 @@ export default function Home() {
         </CardContent>
       </Card>
       <footer className="mt-12 text-center text-sm text-muted-foreground">
-        <p>&copy; {new Date().getFullYear()} Fleeting Quill. All rights reserved.</p>
+        <p>&copy; {new Date().getFullYear()} Napkin. All rights reserved.</p>
       </footer>
     </main>
   );

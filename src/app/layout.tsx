@@ -5,8 +5,8 @@ import { cn } from '@/lib/utils';
 import { ThemeProvider } from '@/components/theme-provider';
 
 export const metadata: Metadata = {
-  title: 'Fleeting Quill',
-  description: 'Your collaborative canvas for instant ideas. Real-time, shareable, and AI-enhanced.',
+  title: 'Napkin',
+  description: 'Your digital napkin for quick notes and ideas.',
 };
 
 export default function RootLayout({
