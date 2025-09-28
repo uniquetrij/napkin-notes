@@ -33,9 +33,7 @@ export default function NotePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isTyping, setIsTyping] = useState(false);
   const [newSlug, setNewSlug] = useState(slug);
-  const [showRename, setShowRename] = useState(false);
-
-
+  
   const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
 
   // Fetch initial content
@@ -127,7 +125,6 @@ export default function NotePage() {
 
   const handleRename = async () => {
     if (!newSlug || newSlug === slug) {
-      setShowRename(false);
       return;
     }
     const res = await renameNote(slug, newSlug);
@@ -145,7 +142,6 @@ export default function NotePage() {
       });
       setNewSlug(slug);
     }
-    setShowRename(false);
   };
   
   const handleDelete = async () => {
@@ -163,9 +159,30 @@ export default function NotePage() {
         <Button variant="ghost" size="icon" onClick={() => router.push('/')} title="Home">
           <Home className="h-5 w-5" />
         </Button>
-        <Button variant="ghost" size="icon" onClick={() => setShowRename(true)} title="Rename Note">
-          <Edit className="h-5 w-5" />
-        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="ghost" size="icon" title="Rename Note">
+              <Edit className="h-5 w-5" />
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Rename Note</AlertDialogTitle>
+              <AlertDialogDescription>
+                Enter a new name for your note. Only lowercase letters, numbers, and hyphens are allowed.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <Input 
+              value={newSlug} 
+              onChange={(e) => setNewSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+              onKeyDown={(e) => e.key === 'Enter' && handleRename()}
+            />
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setNewSlug(slug)}>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleRename}>Rename</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="ghost" size="icon" title="Delete Note">
@@ -197,17 +214,6 @@ export default function NotePage() {
       </aside>
 
       <main className="flex-1 flex flex-col py-8 px-4 sm:px-8 bg-background">
-        {showRename && (
-          <div className="flex items-center gap-2 mb-4 max-w-md">
-            <Input 
-              value={newSlug} 
-              onChange={(e) => setNewSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-              onKeyDown={(e) => e.key === 'Enter' && handleRename()}
-            />
-            <Button onClick={handleRename}>Rename</Button>
-            <Button variant="ghost" onClick={() => {setShowRename(false); setNewSlug(slug);}}>Cancel</Button>
-          </div>
-        )}
         <div className="w-full flex-1 flex flex-col">
           {isLoading ? (
             <div className="space-y-4 pt-4">
