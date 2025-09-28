@@ -20,6 +20,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Input } from "@/components/ui/input"
+import { ThemeToggle } from '@/components/theme-toggle';
 
 const POLLING_INTERVAL = 2000; // 2 seconds
 
@@ -226,6 +227,7 @@ export default function NotePage() {
           <Download className="h-5 w-5" />
         </Button>
         <div className="flex-grow"></div>
+        <ThemeToggle />
         <div className="relative" title="You are online">
           <Users className="h-5 w-5 text-muted-foreground"/>
           <span className="absolute -top-1 -right-1 block h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-background"></span>
