@@ -2,10 +2,10 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getNote, saveNote, renameNote, deleteNote } from '@/lib/db';
+import { getNote, saveNote, renameNote, deleteNote, getNoteWithPassword, setPassword } from '@/lib/db';
 import Editor from '@/components/editor/editor';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Home, Share2, Users, Edit, Trash2, Download } from 'lucide-react';
+import { Home, Share2, Users, Edit, Trash2, Download, Lock, Unlock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -24,6 +24,37 @@ import { ThemeToggle } from '@/components/theme-toggle';
 
 const POLLING_INTERVAL = 2000; // 2 seconds
 
+function PasswordPrompt({ onPasswordSubmit }: { onPasswordSubmit: (password: string) => void }) {
+  const [password, setPassword] = useState('');
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onPasswordSubmit(password);
+  };
+
+  return (
+    <div className="flex flex-col items-center justify-center h-full">
+      <div className="w-full max-w-sm p-8 space-y-4 bg-card rounded-lg shadow-lg border">
+        <h2 className="text-2xl font-bold text-center text-card-foreground">Password Protected</h2>
+        <p className="text-center text-muted-foreground">This note is protected. Please enter the password to continue.</p>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <Input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Enter password"
+            autoFocus
+          />
+          <Button type="submit" className="w-full">
+            <Unlock className="mr-2 h-4 w-4" />
+            Unlock
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export default function NotePage() {
   const params = useParams();
   const router = useRouter();
@@ -34,47 +65,56 @@ export default function NotePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isTyping, setIsTyping] = useState(false);
   const [newSlug, setNewSlug] = useState(slug);
+  const [needsPassword, setNeedsPassword] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [hasPassword, setHasPassword] = useState(false);
+  const [password, setPasswordState] = useState('');
   
   const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
 
+  const fetchContent = useCallback(async () => {
+    if (!slug) return;
+    setIsLoading(true);
+    try {
+      const { content: noteContent, hasPassword: noteHasPassword } = await getNote(slug);
+      setHasPassword(noteHasPassword);
+      if (noteHasPassword) {
+        setNeedsPassword(true);
+        setIsAuthenticated(false);
+      } else {
+        setContent(noteContent || '');
+        setNeedsPassword(false);
+        setIsAuthenticated(true);
+      }
+    } catch (error) {
+      console.error("Error fetching note:", error);
+      toast({
+        variant: "destructive",
+        title: "Error loading note",
+        description: "Could not retrieve the note from the database.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [slug, toast]);
+  
   // Fetch initial content
   useEffect(() => {
-    if (!slug) return;
     setNewSlug(slug);
-
-    const fetchContent = async () => {
-      setIsLoading(true);
-      try {
-        const noteContent = await getNote(slug);
-        if (noteContent === null) {
-          // If the note doesn't exist, treat it as a new note.
-          setContent('');
-        } else {
-          setContent(noteContent || '');
-        }
-      } catch (error) {
-        console.error("Error fetching note:", error);
-        toast({
-          variant: "destructive",
-          title: "Error loading note",
-          description: "Could not retrieve the note from the database.",
-        });
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     fetchContent();
-  }, [slug, toast]);
+  }, [slug, fetchContent]);
 
   // Polling for real-time updates
   useEffect(() => {
-    if (!slug || isTyping) return;
+    if (!slug || isTyping || !isAuthenticated) return;
 
     const intervalId = setInterval(async () => {
       try {
-        const remoteContent = await getNote(slug);
-        if (remoteContent !== null && remoteContent !== content) {
+        const { content: remoteContent, hasPassword: remoteHasPassword } = await getNote(slug);
+        setHasPassword(remoteHasPassword);
+        if (remoteHasPassword && !isAuthenticated) {
+          setNeedsPassword(true);
+        } else if (remoteContent !== null && remoteContent !== content) {
           setContent(remoteContent);
         }
       } catch (error) {
@@ -83,11 +123,11 @@ export default function NotePage() {
     }, POLLING_INTERVAL);
 
     return () => clearInterval(intervalId);
-  }, [slug, content, isTyping]);
+  }, [slug, content, isTyping, isAuthenticated]);
 
 
   const saveContent = useCallback(async (newContent: string) => {
-    if (slug) {
+    if (slug && isAuthenticated) {
       try {
         await saveNote(slug, newContent);
       } catch (error) {
@@ -101,9 +141,10 @@ export default function NotePage() {
         setIsTyping(false);
       }
     }
-  }, [slug, toast]);
+  }, [slug, toast, isAuthenticated]);
 
   const handleContentChange = useCallback((newContent: string) => {
+    if (!isAuthenticated) return;
     setIsTyping(true);
     setContent(newContent);
     
@@ -114,7 +155,45 @@ export default function NotePage() {
     debounceTimeout.current = setTimeout(() => {
       saveContent(newContent);
     }, 500);
-  }, [saveContent]);
+  }, [saveContent, isAuthenticated]);
+
+  const handlePasswordSubmit = async (passwordAttempt: string) => {
+    const noteContent = await getNoteWithPassword(slug, passwordAttempt);
+    if (noteContent !== null) {
+      setContent(noteContent);
+      setNeedsPassword(false);
+      setIsAuthenticated(true);
+      toast({
+        title: "Success!",
+        description: "Note unlocked.",
+      });
+    } else {
+      toast({
+        variant: "destructive",
+        title: "Incorrect Password",
+        description: "Please try again.",
+      });
+    }
+  };
+
+  const handleSetPassword = async () => {
+    await setPassword(slug, password);
+    setHasPassword(!!password);
+    setPasswordState('');
+    toast({
+        title: hasPassword ? "Password Updated!" : "Password Set!",
+        description: hasPassword ? "Your note's password has been updated." : "Your note is now password protected.",
+    });
+  };
+  
+  const handleRemovePassword = async () => {
+    await setPassword(slug);
+    setHasPassword(false);
+    toast({
+        title: "Password Removed!",
+        description: "Your note is no longer password protected.",
+    });
+  };
   
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.href);
@@ -178,7 +257,7 @@ export default function NotePage() {
         </Button>
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="ghost" size="icon" title="Rename Note">
+            <Button variant="ghost" size="icon" title="Rename Note" disabled={!isAuthenticated}>
               <Edit className="h-5 w-5" />
             </Button>
           </AlertDialogTrigger>
@@ -201,8 +280,37 @@ export default function NotePage() {
           </AlertDialogContent>
         </AlertDialog>
         <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" size="icon" title={hasPassword ? "Manage Password" : "Set Password"} disabled={!isAuthenticated}>
+                {hasPassword ? <Lock className="h-5 w-5 text-primary" /> : <Unlock className="h-5 w-5" />}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{hasPassword ? "Manage Password" : "Set a Password"}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {hasPassword ? "You can update or remove the password for this note." : "Protect this note with a password. Anyone with the link will need the password to view it."}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <Input 
+                type="password"
+                placeholder="Enter new password"
+                value={password}
+                onChange={(e) => setPasswordState(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSetPassword()}
+              />
+              <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setPasswordState('')}>Cancel</AlertDialogCancel>
+                {hasPassword && <AlertDialogAction onClick={handleRemovePassword} variant="destructive">Remove Password</AlertDialogAction>}
+                <AlertDialogAction onClick={handleSetPassword} disabled={!password}>
+                  {hasPassword ? "Update Password" : "Set Password"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+        <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="ghost" size="icon" title="Delete Note">
+            <Button variant="ghost" size="icon" title="Delete Note" disabled={!isAuthenticated}>
               <Trash2 className="h-5 w-5 text-destructive" />
             </Button>
           </AlertDialogTrigger>
@@ -223,7 +331,7 @@ export default function NotePage() {
         <Button variant="ghost" size="icon" onClick={handleShare} title="Share Note">
           <Share2 className="h-5 w-5" />
         </Button>
-        <Button variant="ghost" size="icon" onClick={handleDownload} title="Download Note">
+        <Button variant="ghost" size="icon" onClick={handleDownload} title="Download Note" disabled={!isAuthenticated}>
           <Download className="h-5 w-5" />
         </Button>
         <div className="flex-grow"></div>
@@ -234,7 +342,7 @@ export default function NotePage() {
         </div>
       </aside>
 
-      <main className="flex-1 flex flex-col py-8 px-4 sm:px-8 bg-background">
+      <main className="flex-1 w-full flex flex-col py-8 px-4 sm:px-8 bg-background">
         <div className="w-full mx-auto flex-1 flex flex-col">
           {isLoading ? (
             <div className="space-y-4 pt-4">
@@ -242,6 +350,8 @@ export default function NotePage() {
               <Skeleton className="h-6 w-full" />
               <Skeleton className="h-64 w-full" />
             </div>
+          ) : needsPassword ? (
+            <PasswordPrompt onPasswordSubmit={handlePasswordSubmit} />
           ) : (
             <Editor
               content={content}
