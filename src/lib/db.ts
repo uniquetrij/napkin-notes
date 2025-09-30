@@ -20,6 +20,8 @@ function hashPassword(password: string): string {
   return crypto.createHash('sha256').update(password).digest('hex');
 }
 
+const EMPTY_CLOAK = hashPassword('');
+
 function getNotePath(slug: string): string {
   // Basic sanitization to prevent directory traversal
   const safeSlug = path.basename(slug);
@@ -55,11 +57,13 @@ export async function getNote(slug: string): Promise<{ content: string | null, h
     // For a new note, content is empty and it has no password.
     return { content: '', hasPassword: false };
   }
-  // If cloak has a value, it's password protected.
-  if (note.cloak) {
+  
+  const hasPassword = note.cloak !== EMPTY_CLOAK;
+
+  if (hasPassword) {
     return { content: null, hasPassword: true };
   }
-  // if cloak is an empty string, it's not password protected.
+  
   return { content: note.content, hasPassword: false };
 }
 
@@ -75,19 +79,18 @@ export async function getNoteWithPassword(slug: string, passwordAttempt: string)
 export async function saveNote(slug: string, content: string): Promise<void> {
     console.log(`[DB] Saving note for slug: ${slug}`);
     // If note doesn't exist, create it with an empty cloak.
-    const note = readNoteFile(slug) || { content: '', cloak: '' };
+    const note = readNoteFile(slug) || { content: '', cloak: EMPTY_CLOAK };
     note.content = content;
     writeNoteFile(slug, note);
 }
 
 export async function setPassword(slug: string, password?: string): Promise<void> {
     console.log(`[DB] Setting password for slug: ${slug}`);
-    const note = readNoteFile(slug) || { content: '', cloak: '' };
+    const note = readNoteFile(slug) || { content: '', cloak: EMPTY_CLOAK };
     if (password) {
         note.cloak = hashPassword(password);
     } else {
-        // Instead of deleting, set cloak to empty string for consistency.
-        note.cloak = '';
+        note.cloak = EMPTY_CLOAK;
     }
     writeNoteFile(slug, note);
 }
