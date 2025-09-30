@@ -3,61 +3,51 @@
 import fs from 'fs';
 import path from 'path';
 
-const DB_TYPE = process.env.DB_TYPE || 'disk';
-const DB_FILE = path.join(process.cwd(), 'db.json');
+const NOTES_DIR = path.join(process.cwd(), 'data', 'notes');
+
+// Ensure the notes directory exists
+if (!fs.existsSync(NOTES_DIR)) {
+  fs.mkdirSync(NOTES_DIR, { recursive: true });
+}
 
 type Note = {
-    content: string;
-    password?: string;
+  content: string;
+  password?: string;
 };
-type Database = Record<string, Note>;
 
-let db: Database = {};
-
-function readFromDisk(): Database {
-    try {
-        if (fs.existsSync(DB_FILE)) {
-            const data = fs.readFileSync(DB_FILE, 'utf-8');
-            return JSON.parse(data);
-        }
-    } catch (error) {
-        console.error("Error reading from disk:", error);
-    }
-    return {};
+function getNotePath(slug: string): string {
+  // Basic sanitization to prevent directory traversal
+  const safeSlug = path.basename(slug);
+  return path.join(NOTES_DIR, `${safeSlug}.json`);
 }
 
-function writeToDisk(data: Database): void {
-    try {
-        fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
-    } catch (error) {
-        console.error("Error writing to disk:", error);
+function readNoteFile(slug: string): Note | null {
+  const filePath = getNotePath(slug);
+  try {
+    if (fs.existsSync(filePath)) {
+      const data = fs.readFileSync(filePath, 'utf-8');
+      return JSON.parse(data);
     }
+  } catch (error) {
+    console.error(`Error reading note file for slug "${slug}":`, error);
+  }
+  return null;
 }
 
-if (DB_TYPE === 'disk') {
-    db = readFromDisk();
-}
-
-async function getDb(): Promise<Database> {
-    if (DB_TYPE === 'disk') {
-        return readFromDisk();
-    }
-    return db;
-}
-
-async function updateDb(newDb: Database): Promise<void> {
-    db = newDb;
-    if (DB_TYPE === 'disk') {
-        writeToDisk(db);
-    }
+function writeNoteFile(slug: string, note: Note): void {
+  const filePath = getNotePath(slug);
+  try {
+    fs.writeFileSync(filePath, JSON.stringify(note, null, 2), 'utf-8');
+  } catch (error) {
+    console.error(`Error writing note file for slug "${slug}":`, error);
+  }
 }
 
 export async function getNote(slug: string): Promise<{ content: string | null, hasPassword: boolean }> {
   console.log(`[DB] Getting note for slug: ${slug}`);
-  const currentDb = await getDb();
-  const note = currentDb[slug];
+  const note = readNoteFile(slug);
   if (!note) {
-    return { content: null, hasPassword: false };
+    return { content: '', hasPassword: false };
   }
   if (note.password) {
     return { content: null, hasPassword: true };
@@ -67,8 +57,7 @@ export async function getNote(slug: string): Promise<{ content: string | null, h
 
 export async function getNoteWithPassword(slug: string, passwordAttempt: string): Promise<string | null> {
     console.log(`[DB] Getting note with password for slug: ${slug}`);
-    const currentDb = await getDb();
-    const note = currentDb[slug];
+    const note = readNoteFile(slug);
     if (note && note.password === passwordAttempt) {
         return note.content;
     }
@@ -77,46 +66,51 @@ export async function getNoteWithPassword(slug: string, passwordAttempt: string)
 
 export async function saveNote(slug: string, content: string): Promise<void> {
     console.log(`[DB] Saving note for slug: ${slug}`);
-    const currentDb = await getDb();
-    const existingNote = currentDb[slug] || {};
-    currentDb[slug] = { ...existingNote, content };
-    await updateDb(currentDb);
+    const note = readNoteFile(slug) || { content: '' };
+    note.content = content;
+    writeNoteFile(slug, note);
 }
 
 export async function setPassword(slug: string, password?: string): Promise<void> {
     console.log(`[DB] Setting password for slug: ${slug}`);
-    const currentDb = await getDb();
-    if (currentDb[slug]) {
-        if(password) {
-            currentDb[slug].password = password;
-        } else {
-            delete currentDb[slug].password;
-        }
+    const note = readNoteFile(slug) || { content: '' };
+    if (password) {
+        note.password = password;
     } else {
-        // Create a new note if it doesn't exist
-        currentDb[slug] = { content: '', password };
+        delete note.password;
     }
-    await updateDb(currentDb);
+    writeNoteFile(slug, note);
 }
 
 export async function renameNote(oldSlug: string, newSlug: string): Promise<{ success: boolean; message?: string }> {
   console.log(`[DB] Renaming note from ${oldSlug} to ${newSlug}`);
-  const currentDb = await getDb();
-  if (currentDb[newSlug] !== undefined) {
-    return { success: false, message: 'New slug already exists.' };
-  }
-  if (currentDb[oldSlug] === undefined) {
+  const oldPath = getNotePath(oldSlug);
+  const newPath = getNotePath(newSlug);
+
+  if (!fs.existsSync(oldPath)) {
     return { success: false, message: 'Note not found.' };
   }
-  currentDb[newSlug] = currentDb[oldSlug];
-  delete currentDb[oldSlug];
-  await updateDb(currentDb);
-  return { success: true };
+  if (fs.existsSync(newPath)) {
+    return { success: false, message: 'New slug already exists.' };
+  }
+  
+  try {
+    fs.renameSync(oldPath, newPath);
+    return { success: true };
+  } catch (error) {
+    console.error(`Error renaming note from "${oldSlug}" to "${newSlug}":`, error);
+    return { success: false, message: 'An error occurred while renaming the note.' };
+  }
 }
 
 export async function deleteNote(slug: string): Promise<void> {
   console.log(`[DB] Deleting note for slug: ${slug}`);
-  const currentDb = await getDb();
-  delete currentDb[slug];
-  await updateDb(currentDb);
+  const filePath = getNotePath(slug);
+  if (fs.existsSync(filePath)) {
+    try {
+      fs.unlinkSync(filePath);
+    } catch (error) {
+      console.error(`Error deleting note file for slug "${slug}":`, error);
+    }
+  }
 }
