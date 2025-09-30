@@ -150,18 +150,16 @@ export async function renameNote(oldSlug: string, newSlug: string): Promise<{ su
   }
 }
 
-export async function duplicateNote(slug: string): Promise<{ success: boolean; newSlug?: string }> {
-    console.log(`[DB] Duplicating note for slug: ${slug}`);
-    const originalNote = readNoteFile(slug);
+export async function duplicateNote(originalSlug: string, newSlug: string): Promise<{ success: boolean; message?: string }> {
+    console.log(`[DB] Duplicating note from "${originalSlug}" to "${newSlug}"`);
+    const originalNote = readNoteFile(originalSlug);
     if (!originalNote) {
-        return { success: false };
+        return { success: false, message: 'Original note not found.' };
     }
 
-    let newSlug = `${slug}-copy`;
-    let counter = 2;
-    while (fs.existsSync(getNotePath(newSlug))) {
-        newSlug = `${slug}-copy-${counter}`;
-        counter++;
+    const newPath = getNotePath(newSlug);
+    if (fs.existsSync(newPath)) {
+        return { success: false, message: 'New note name already exists.' };
     }
 
     const now = Date.now();
@@ -173,7 +171,7 @@ export async function duplicateNote(slug: string): Promise<{ success: boolean; n
     };
 
     writeNoteFile(newSlug, newNote);
-    return { success: true, newSlug };
+    return { success: true };
 }
 
 

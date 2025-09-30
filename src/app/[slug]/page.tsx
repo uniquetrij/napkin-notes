@@ -55,6 +55,15 @@ function PasswordPrompt({ onPasswordSubmit }: { onPasswordSubmit: (password: str
   );
 }
 
+const generateRandomString = (length = 4) => {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let result = '';
+  for (let i = 0; i < length; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return result;
+};
+
 export default function NotePage() {
   const params = useParams();
   const router = useRouter();
@@ -65,6 +74,7 @@ export default function NotePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isTyping, setIsTyping] = useState(false);
   const [newSlug, setNewSlug] = useState(slug);
+  const [duplicateSlug, setDuplicateSlug] = useState('');
   const [needsPassword, setNeedsPassword] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [hasPassword, setHasPassword] = useState(false);
@@ -241,18 +251,19 @@ export default function NotePage() {
   };
 
   const handleDuplicate = async () => {
-    const { success, newSlug } = await duplicateNote(slug);
-    if (success && newSlug) {
+    if (!duplicateSlug) return;
+    const res = await duplicateNote(slug, duplicateSlug);
+    if (res.success) {
       toast({
         title: "Note duplicated!",
-        description: `Created a copy at "${newSlug}".`,
+        description: `Created a copy at "${duplicateSlug}".`,
       });
-      router.push(`/${newSlug}`);
+      router.push(`/${duplicateSlug}`);
     } else {
       toast({
         variant: "destructive",
         title: "Error duplicating note",
-        description: "Could not create a copy of the note.",
+        description: res.message || "Could not create a copy of the note.",
       });
     }
   };
@@ -296,9 +307,36 @@ export default function NotePage() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        <Button variant="ghost" size="icon" title="Duplicate Note" onClick={handleDuplicate} disabled={!isAuthenticated}>
-          <Copy className="h-5 w-5" />
-        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              title="Duplicate Note" 
+              disabled={!isAuthenticated}
+              onClick={() => setDuplicateSlug(`${slug}-${generateRandomString()}`)}
+            >
+              <Copy className="h-5 w-5" />
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Duplicate Note</AlertDialogTitle>
+              <AlertDialogDescription>
+                Enter a name for the new copy of your note.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <Input 
+              value={duplicateSlug} 
+              onChange={(e) => setDuplicateSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+              onKeyDown={(e) => e.key === 'Enter' && handleDuplicate()}
+            />
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDuplicate}>Duplicate</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="ghost" size="icon" title={hasPassword ? "Manage Password" : "Set Password"} disabled={!isAuthenticated}>
