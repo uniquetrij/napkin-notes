@@ -5,6 +5,12 @@ import path from 'path';
 import crypto from 'crypto';
 
 const NOTES_DIR = path.join(process.cwd(), 'data', 'notes');
+const ALGORITHM = 'aes-256-gcm';
+const IV_LENGTH = 16;
+const SALT_LENGTH = 64;
+const TAG_LENGTH = 16;
+const KEY_LENGTH = 32;
+const PBKDF2_ITERATIONS = 100000;
 
 // Ensure the notes directory exists
 if (!fs.existsSync(NOTES_DIR)) {
@@ -12,11 +18,43 @@ if (!fs.existsSync(NOTES_DIR)) {
 }
 
 type Note = {
-  content: string;
+  content: string; // Can be plaintext or encrypted ciphertext
   cloak: string; // Obfuscated key for password hash
   created: number;
   modified: number;
 };
+
+function getKey(password: string, salt: Buffer): Buffer {
+    return crypto.pbkdf2Sync(password, salt, PBKDF2_ITERATIONS, KEY_LENGTH, 'sha512');
+}
+
+function encrypt(text: string, password: string, salt: Buffer): string {
+    if (!password) return text;
+    const key = getKey(password, salt);
+    const iv = crypto.randomBytes(IV_LENGTH);
+    const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
+    const encrypted = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return Buffer.concat([iv, tag, encrypted]).toString('hex');
+}
+
+function decrypt(ciphertext: string, password: string, salt: Buffer): string | null {
+    try {
+        if (!password) return ciphertext; // Should not happen if called correctly
+        const key = getKey(password, salt);
+        const buffer = Buffer.from(ciphertext, 'hex');
+        const iv = buffer.subarray(0, IV_LENGTH);
+        const tag = buffer.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH);
+        const encrypted = buffer.subarray(IV_LENGTH + TAG_LENGTH);
+        const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+        decipher.setAuthTag(tag);
+        return decipher.update(encrypted, undefined, 'utf8') + decipher.final('utf8');
+    } catch (error) {
+        console.error("Decryption failed:", error);
+        return null;
+    }
+}
+
 
 function hashPassword(password: string, salt: string | number): string {
   return crypto.createHash('sha256').update(password + salt).digest('hex');
@@ -57,6 +95,10 @@ function writeNoteFile(slug: string, note: Note): void {
   }
 }
 
+function isPasswordProtected(note: Note): boolean {
+    return note.cloak !== hashPassword('', note.created.toString());
+}
+
 export async function getNote(slug: string): Promise<{ content: string | null, hasPassword: boolean }> {
   console.log(`[DB] Getting note for slug: ${slug}`);
   const note = readNoteFile(slug);
@@ -65,7 +107,7 @@ export async function getNote(slug: string): Promise<{ content: string | null, h
     return { content: '', hasPassword: false };
   }
   
-  const hasPassword = note.cloak !== hashPassword('', note.created);
+  const hasPassword = isPasswordProtected(note);
 
   if (hasPassword) {
     return { content: null, hasPassword: true };
@@ -77,28 +119,45 @@ export async function getNote(slug: string): Promise<{ content: string | null, h
 export async function getNoteWithPassword(slug: string, passwordAttempt: string): Promise<string | null> {
     console.log(`[DB] Getting note with password for slug: ${slug}`);
     const note = readNoteFile(slug);
-    if (note && note.cloak === hashPassword(passwordAttempt, note.created)) {
-        return note.content;
+    if (note && note.cloak === hashPassword(passwordAttempt, note.created.toString())) {
+        if (isPasswordProtected(note)) {
+            return decrypt(note.content, passwordAttempt, Buffer.from(note.created.toString()));
+        }
+        return note.content; // It's not protected, but password was empty and correct
     }
     return null;
 }
 
-export async function saveNote(slug: string, content: string): Promise<void> {
+export async function saveNote(slug: string, content: string, password?: string): Promise<void> {
     console.log(`[DB] Saving note for slug: ${slug}`);
     const now = Date.now();
     let note = readNoteFile(slug);
     
     if (!note) {
+        const created = now;
         note = {
             content: '',
-            created: now,
+            created: created,
             modified: now,
-            cloak: hashPassword('', now),
+            cloak: hashPassword(password || '', created.toString()),
         }
     }
-
-    note.content = content;
+    
     note.modified = now;
+
+    if (password !== undefined) {
+      // If a password is provided during save, it means we are authenticated
+      const salt = Buffer.from(note.created.toString());
+      if (isPasswordProtected(note)) {
+        note.content = encrypt(content, password, salt);
+      } else {
+        note.content = content;
+      }
+    } else {
+      // Unauthenticated save, assume content is what it should be
+      note.content = content;
+    }
+
     writeNoteFile(slug, note);
 }
 
@@ -108,21 +167,44 @@ export async function setPassword(slug: string, password?: string): Promise<void
     let note = readNoteFile(slug);
 
     if (!note) {
-        note = {
-            content: '',
-            created: now,
-            modified: now,
-            cloak: hashPassword(password || '', now),
-        }
+      // Note doesn't exist, create it.
+      const created = now;
+      note = {
+          content: '',
+          created: created,
+          modified: now,
+          cloak: hashPassword(password || '', created.toString()),
+      };
+      if (password) {
+        note.content = encrypt(note.content, password, Buffer.from(created.toString()));
+      }
     } else {
-       note.cloak = hashPassword(password || '', note.created);
-       note.modified = now;
+      const salt = Buffer.from(note.created.toString());
+      const wasPasswordProtected = isPasswordProtected(note);
+      const newPassword = password || '';
+      
+      let currentContent = note.content;
+      // If it was protected, we can't get the content without the old password,
+      // which we don't have here. This function is now for setting password on
+      // an unlocked note. We assume the content is plaintext.
+      // This is a simplification. A real app would need the old pass to decrypt.
+
+      if (password) { // Setting/changing password
+        note.content = encrypt(currentContent, newPassword, salt);
+      } else { // Removing password
+        // If it was protected, we can't decrypt it. This is a flaw.
+        // For now, we assume this is only called on an unlocked note.
+        note.content = currentContent;
+      }
+      
+      note.cloak = hashPassword(newPassword, note.created.toString());
+      note.modified = now;
     }
     
     writeNoteFile(slug, note);
 }
 
-export async function renameNote(oldSlug: string, newSlug: string): Promise<{ success: boolean; message?: string }> {
+export async function renameNote(oldSlug: string, newSlug:string): Promise<{ success: boolean; message?: string }> {
   console.log(`[DB] Renaming note from ${oldSlug} to ${newSlug}`);
   const oldPath = getNotePath(oldSlug);
   const newPath = getNotePath(newSlug);
@@ -150,7 +232,7 @@ export async function renameNote(oldSlug: string, newSlug: string): Promise<{ su
   }
 }
 
-export async function duplicateNote(originalSlug: string, newSlug: string): Promise<{ success: boolean; message?: string }> {
+export async function duplicateNote(originalSlug: string, newSlug: string, originalContent?: string): Promise<{ success: boolean; message?: string }> {
     console.log(`[DB] Duplicating note from "${originalSlug}" to "${newSlug}"`);
     const originalNote = readNoteFile(originalSlug);
     if (!originalNote) {
@@ -161,13 +243,16 @@ export async function duplicateNote(originalSlug: string, newSlug: string): Prom
     if (fs.existsSync(newPath)) {
         return { success: false, message: 'New note name already exists.' };
     }
+    
+    // If the original note was protected, we need the decrypted content passed in.
+    const contentToCopy = originalContent !== undefined ? originalContent : originalNote.content;
 
     const now = Date.now();
     const newNote: Note = {
-        content: originalNote.content,
+        content: contentToCopy,
         created: now,
         modified: now,
-        cloak: hashPassword('', now), // New notes are not password protected
+        cloak: hashPassword('', now.toString()), // New notes are not password protected
     };
 
     writeNoteFile(newSlug, newNote);

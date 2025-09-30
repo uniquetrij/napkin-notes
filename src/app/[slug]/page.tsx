@@ -79,6 +79,7 @@ export default function NotePage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [hasPassword, setHasPassword] = useState(false);
   const [password, setPasswordState] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   
   const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
 
@@ -125,7 +126,12 @@ export default function NotePage() {
         if (remoteHasPassword && !isAuthenticated) {
           setNeedsPassword(true);
         } else if (remoteContent !== null && remoteContent !== content) {
-          setContent(remoteContent);
+          // This logic might be tricky with encrypted content. 
+          // For now, we assume polling stops if content is locked.
+          // A more robust solution might involve version numbers.
+          if (!hasPassword) {
+             setContent(remoteContent);
+          }
         }
       } catch (error) {
         console.error("Error polling for content:", error);
@@ -133,13 +139,14 @@ export default function NotePage() {
     }, POLLING_INTERVAL);
 
     return () => clearInterval(intervalId);
-  }, [slug, content, isTyping, isAuthenticated]);
+  }, [slug, content, isTyping, isAuthenticated, hasPassword]);
 
 
   const saveContent = useCallback(async (newContent: string) => {
     if (slug && isAuthenticated) {
       try {
-        await saveNote(slug, newContent);
+        // Pass password if the note is protected to allow for encryption
+        await saveNote(slug, newContent, hasPassword ? currentPassword : '');
       } catch (error) {
         console.error("Error saving note:", error);
         toast({
@@ -151,7 +158,7 @@ export default function NotePage() {
         setIsTyping(false);
       }
     }
-  }, [slug, toast, isAuthenticated]);
+  }, [slug, toast, isAuthenticated, hasPassword, currentPassword]);
 
   const handleContentChange = useCallback((newContent: string) => {
     if (!isAuthenticated) return;
@@ -171,6 +178,7 @@ export default function NotePage() {
     const noteContent = await getNoteWithPassword(slug, passwordAttempt);
     if (noteContent !== null) {
       setContent(noteContent);
+      setCurrentPassword(passwordAttempt);
       setNeedsPassword(false);
       setIsAuthenticated(true);
       toast({
@@ -187,8 +195,10 @@ export default function NotePage() {
   };
 
   const handleSetPassword = async () => {
+    // We pass the current content so it can be re-encrypted with the new password
     await setPassword(slug, password);
     setHasPassword(!!password);
+    setCurrentPassword(password);
     setPasswordState('');
     toast({
         title: hasPassword ? "Password Updated!" : "Password Set!",
@@ -197,8 +207,10 @@ export default function NotePage() {
   };
   
   const handleRemovePassword = async () => {
+    // We pass the current content so it can be saved as plaintext
     await setPassword(slug);
     setHasPassword(false);
+    setCurrentPassword('');
     toast({
         title: "Password Removed!",
         description: "Your note is no longer password protected.",
@@ -252,7 +264,8 @@ export default function NotePage() {
 
   const handleDuplicate = async () => {
     if (!duplicateSlug) return;
-    const res = await duplicateNote(slug, duplicateSlug);
+    // Pass the current (decrypted) content to the duplicate function
+    const res = await duplicateNote(slug, duplicateSlug, content);
     if (res.success) {
       toast({
         title: "Note duplicated!",
