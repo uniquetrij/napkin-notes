@@ -13,7 +13,7 @@ if (!fs.existsSync(NOTES_DIR)) {
 
 type Note = {
   content: string;
-  p_hash?: string; // Obfuscated key for password hash
+  cloak?: string; // Obfuscated key for password hash
 };
 
 function hashPassword(password: string): string {
@@ -54,7 +54,7 @@ export async function getNote(slug: string): Promise<{ content: string | null, h
   if (!note) {
     return { content: '', hasPassword: false };
   }
-  if (note.p_hash) {
+  if (note.cloak) {
     return { content: null, hasPassword: true };
   }
   return { content: note.content, hasPassword: false };
@@ -63,7 +63,7 @@ export async function getNote(slug: string): Promise<{ content: string | null, h
 export async function getNoteWithPassword(slug: string, passwordAttempt: string): Promise<string | null> {
     console.log(`[DB] Getting note with password for slug: ${slug}`);
     const note = readNoteFile(slug);
-    if (note && note.p_hash === hashPassword(passwordAttempt)) {
+    if (note && note.cloak === hashPassword(passwordAttempt)) {
         return note.content;
     }
     return null;
@@ -80,9 +80,9 @@ export async function setPassword(slug: string, password?: string): Promise<void
     console.log(`[DB] Setting password for slug: ${slug}`);
     const note = readNoteFile(slug) || { content: '' };
     if (password) {
-        note.p_hash = hashPassword(password);
+        note.cloak = hashPassword(password);
     } else {
-        delete note.p_hash;
+        delete note.cloak;
     }
     writeNoteFile(slug, note);
 }
