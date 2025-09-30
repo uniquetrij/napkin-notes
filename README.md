@@ -8,10 +8,6 @@ To get started, take a look at src/app/page.tsx.
 
 This application can be configured using environment variables in the `.env` file.
 
-### `DB_TYPE`
-
-This variable is reserved for future use to allow switching between different database backends. Currently, the only implementation stores notes as JSON files on the local filesystem in the `data/` directory.
-
 ### `ENCRYPTION_STRATEGY`
 
 This variable determines how the content of password-protected notes is stored.
