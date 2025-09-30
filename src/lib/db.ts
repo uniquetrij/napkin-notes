@@ -13,7 +13,7 @@ if (!fs.existsSync(NOTES_DIR)) {
 
 type Note = {
   content: string;
-  cloak?: string; // Obfuscated key for password hash
+  cloak: string; // Obfuscated key for password hash
 };
 
 function hashPassword(password: string): string {
@@ -52,11 +52,14 @@ export async function getNote(slug: string): Promise<{ content: string | null, h
   console.log(`[DB] Getting note for slug: ${slug}`);
   const note = readNoteFile(slug);
   if (!note) {
+    // For a new note, content is empty and it has no password.
     return { content: '', hasPassword: false };
   }
+  // If cloak has a value, it's password protected.
   if (note.cloak) {
     return { content: null, hasPassword: true };
   }
+  // if cloak is an empty string, it's not password protected.
   return { content: note.content, hasPassword: false };
 }
 
@@ -71,18 +74,20 @@ export async function getNoteWithPassword(slug: string, passwordAttempt: string)
 
 export async function saveNote(slug: string, content: string): Promise<void> {
     console.log(`[DB] Saving note for slug: ${slug}`);
-    const note = readNoteFile(slug) || { content: '' };
+    // If note doesn't exist, create it with an empty cloak.
+    const note = readNoteFile(slug) || { content: '', cloak: '' };
     note.content = content;
     writeNoteFile(slug, note);
 }
 
 export async function setPassword(slug: string, password?: string): Promise<void> {
     console.log(`[DB] Setting password for slug: ${slug}`);
-    const note = readNoteFile(slug) || { content: '' };
+    const note = readNoteFile(slug) || { content: '', cloak: '' };
     if (password) {
         note.cloak = hashPassword(password);
     } else {
-        delete note.cloak;
+        // Instead of deleting, set cloak to empty string for consistency.
+        note.cloak = '';
     }
     writeNoteFile(slug, note);
 }
