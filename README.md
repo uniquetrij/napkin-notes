@@ -6,7 +6,7 @@ To get started, take a look at src/app/page.tsx.
 
 ## Configuration
 
-This application can be configured using environment variables in the `.env` file.
+This application can be configured using environment variables. You can copy the `.env.example` file to a new file named `.env` to get started.
 
 ### `ENCRYPTION_STRATEGY`
 

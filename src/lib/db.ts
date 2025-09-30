@@ -122,6 +122,10 @@ function decryptWithSimple(ciphertext: string): string {
 
 // --- Unified Encryption/Decryption Dispatchers ---
 function encryptContent(content: string, password: string, salt: Buffer): string {
+    if (!password) {
+        return content;
+    }
+
     if (ENCRYPTION_STRATEGY === 'PASSWORD') {
         return encryptWithPassword(content, password, salt);
     }
@@ -198,16 +202,18 @@ export async function getNote(slug: string): Promise<{ content: string | null, h
   const hasPassword = isPasswordProtected(note);
 
   if (hasPassword) {
-    // Content is protected, don't return it without the password.
+    // For password-protected notes under SERVER_KEY or SIMPLE strategies, we can decrypt without a password.
+    if (ENCRYPTION_STRATEGY === 'SERVER_KEY' || ENCRYPTION_STRATEGY === 'SIMPLE') {
+        const salt = Buffer.from(note.created.toString());
+        const decryptedContent = decryptContent(note.content, 'dummy-password', salt); // Password isn't used for these strategies
+        return { content: decryptedContent, hasPassword: true };
+    }
+    // For PASSWORD strategy, content is protected and requires a password.
     return { content: null, hasPassword: true };
   }
   
-  // Note is not password-protected, so content should be plaintext.
-  // We can attempt to decrypt with non-password methods if needed.
-  const salt = Buffer.from(note.created.toString());
-  const decryptedContent = decryptContent(note.content, '', salt);
-
-  return { content: decryptedContent, hasPassword: false };
+  // Note is not password-protected, content should be plaintext.
+  return { content: note.content, hasPassword: false };
 }
 
 export async function getNoteWithPassword(slug: string, passwordAttempt: string): Promise<string | null> {
@@ -217,6 +223,8 @@ export async function getNoteWithPassword(slug: string, passwordAttempt: string)
 
     if (note.cloak === hashPassword(passwordAttempt, note.created.toString())) {
         const salt = Buffer.from(note.created.toString());
+        // For SERVER_KEY and SIMPLE, the password check is for access, but decryption doesn't use the password.
+        // For PASSWORD, both access and decryption depend on the password.
         return decryptContent(note.content, passwordAttempt, salt);
     }
     return null;
@@ -242,7 +250,9 @@ export async function saveNote(slug: string, content: string, password?: string)
     const salt = Buffer.from(note.created.toString());
     const pass = password !== undefined ? password : '';
 
+    // Only encrypt if a password is set (or was already set).
     if (isPasswordProtected(note)) {
+         // The 'pass' here is crucial for PASSWORD strategy, and just a formality for others.
         note.content = encryptContent(content, pass, salt);
     } else {
         note.content = content;
@@ -275,7 +285,7 @@ export async function setPassword(slug: string, newContent: string, newPassword?
     note.cloak = hashPassword(password, note.created.toString());
     const salt = Buffer.from(note.created.toString());
     
-    // Always re-encrypt the content with the new settings.
+    // Always re-encrypt/store the content with the new settings.
     note.content = password ? encryptContent(newContent, password, salt) : newContent;
 
     writeNoteFile(slug, note);
@@ -320,7 +330,24 @@ export async function duplicateNote(originalSlug: string, newSlug: string, origi
         return { success: false, message: 'New note name already exists.' };
     }
     
-    const contentToCopy = originalContent !== undefined ? originalContent : originalNote.content;
+    // We need to decrypt the original content before duplicating it as plaintext
+    let contentToCopy = '';
+    if (originalContent) {
+        contentToCopy = originalContent;
+    } else if (isPasswordProtected(originalNote)) {
+        // This is tricky. We can't duplicate password-protected content without the password.
+        // For SERVER_KEY and SIMPLE, we can decrypt it.
+        if (ENCRYPTION_STRATEGY !== 'PASSWORD') {
+            const salt = Buffer.from(originalNote.created.toString());
+            contentToCopy = decryptContent(originalNote.content, 'dummy', salt) || '';
+        } else {
+             // For PASSWORD strategy, we can't decrypt, so we duplicate with empty content.
+            contentToCopy = "This note was duplicated from a password-protected note. The content could not be decrypted.";
+        }
+    } else {
+        contentToCopy = originalNote.content;
+    }
+
 
     const now = Date.now();
     const newNote: Note = {
