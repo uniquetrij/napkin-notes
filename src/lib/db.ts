@@ -18,11 +18,9 @@ type Note = {
   modified: number;
 };
 
-function hashPassword(password: string): string {
-  return crypto.createHash('sha256').update(password).digest('hex');
+function hashPassword(password: string, salt: string | number): string {
+  return crypto.createHash('sha256').update(password + salt).digest('hex');
 }
-
-const EMPTY_CLOAK = hashPassword('');
 
 function getNotePath(slug: string): string {
   // Basic sanitization to prevent directory traversal
@@ -67,7 +65,7 @@ export async function getNote(slug: string): Promise<{ content: string | null, h
     return { content: '', hasPassword: false };
   }
   
-  const hasPassword = note.cloak !== EMPTY_CLOAK;
+  const hasPassword = note.cloak !== hashPassword('', note.created);
 
   if (hasPassword) {
     return { content: null, hasPassword: true };
@@ -79,7 +77,7 @@ export async function getNote(slug: string): Promise<{ content: string | null, h
 export async function getNoteWithPassword(slug: string, passwordAttempt: string): Promise<string | null> {
     console.log(`[DB] Getting note with password for slug: ${slug}`);
     const note = readNoteFile(slug);
-    if (note && note.cloak === hashPassword(passwordAttempt)) {
+    if (note && note.cloak === hashPassword(passwordAttempt, note.created)) {
         return note.content;
     }
     return null;
@@ -88,12 +86,17 @@ export async function getNoteWithPassword(slug: string, passwordAttempt: string)
 export async function saveNote(slug: string, content: string): Promise<void> {
     console.log(`[DB] Saving note for slug: ${slug}`);
     const now = Date.now();
-    const note = readNoteFile(slug) || { 
-      content: '', 
-      cloak: EMPTY_CLOAK,
-      created: now,
-      modified: now,
-    };
+    let note = readNoteFile(slug);
+    
+    if (!note) {
+        note = {
+            content: '',
+            created: now,
+            modified: now,
+            cloak: hashPassword('', now),
+        }
+    }
+
     note.content = content;
     note.modified = now;
     writeNoteFile(slug, note);
@@ -102,18 +105,20 @@ export async function saveNote(slug: string, content: string): Promise<void> {
 export async function setPassword(slug: string, password?: string): Promise<void> {
     console.log(`[DB] Setting password for slug: ${slug}`);
     const now = Date.now();
-    const note = readNoteFile(slug) || { 
-      content: '', 
-      cloak: EMPTY_CLOAK,
-      created: now,
-      modified: now,
-    };
-    if (password) {
-        note.cloak = hashPassword(password);
+    let note = readNoteFile(slug);
+
+    if (!note) {
+        note = {
+            content: '',
+            created: now,
+            modified: now,
+            cloak: hashPassword(password || '', now),
+        }
     } else {
-        note.cloak = EMPTY_CLOAK;
+       note.cloak = hashPassword(password || '', note.created);
+       note.modified = now;
     }
-    note.modified = now;
+    
     writeNoteFile(slug, note);
 }
 
