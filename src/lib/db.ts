@@ -14,6 +14,8 @@ if (!fs.existsSync(NOTES_DIR)) {
 type Note = {
   content: string;
   cloak: string; // Obfuscated key for password hash
+  created: number;
+  modified: number;
 };
 
 function hashPassword(password: string): string {
@@ -33,7 +35,14 @@ function readNoteFile(slug: string): Note | null {
   try {
     if (fs.existsSync(filePath)) {
       const data = fs.readFileSync(filePath, 'utf-8');
-      return JSON.parse(data);
+      const note = JSON.parse(data);
+      // Backwards compatibility for notes without timestamps
+      if (!note.created) {
+        const stats = fs.statSync(filePath);
+        note.created = stats.birthtimeMs;
+        note.modified = stats.mtimeMs;
+      }
+      return note;
     }
   } catch (error) {
     console.error(`Error reading note file for slug "${slug}":`, error);
@@ -78,20 +87,33 @@ export async function getNoteWithPassword(slug: string, passwordAttempt: string)
 
 export async function saveNote(slug: string, content: string): Promise<void> {
     console.log(`[DB] Saving note for slug: ${slug}`);
-    // If note doesn't exist, create it with an empty cloak.
-    const note = readNoteFile(slug) || { content: '', cloak: EMPTY_CLOAK };
+    const now = Date.now();
+    const note = readNoteFile(slug) || { 
+      content: '', 
+      cloak: EMPTY_CLOAK,
+      created: now,
+      modified: now,
+    };
     note.content = content;
+    note.modified = now;
     writeNoteFile(slug, note);
 }
 
 export async function setPassword(slug: string, password?: string): Promise<void> {
     console.log(`[DB] Setting password for slug: ${slug}`);
-    const note = readNoteFile(slug) || { content: '', cloak: EMPTY_CLOAK };
+    const now = Date.now();
+    const note = readNoteFile(slug) || { 
+      content: '', 
+      cloak: EMPTY_CLOAK,
+      created: now,
+      modified: now,
+    };
     if (password) {
         note.cloak = hashPassword(password);
     } else {
         note.cloak = EMPTY_CLOAK;
     }
+    note.modified = now;
     writeNoteFile(slug, note);
 }
 
@@ -108,8 +130,15 @@ export async function renameNote(oldSlug: string, newSlug: string): Promise<{ su
   }
   
   try {
-    fs.renameSync(oldPath, newPath);
-    return { success: true };
+    const note = readNoteFile(oldSlug);
+    if (note) {
+        note.modified = Date.now();
+        // Write to new file path then delete old one. fs.renameSync is simpler but doesn't allow modification.
+        fs.writeFileSync(newPath, JSON.stringify(note, null, 2), 'utf-8');
+        fs.unlinkSync(oldPath);
+        return { success: true };
+    }
+    return { success: false, message: 'Could not read note to rename.' };
   } catch (error) {
     console.error(`Error renaming note from "${oldSlug}" to "${newSlug}":`, error);
     return { success: false, message: 'An error occurred while renaming the note.' };
