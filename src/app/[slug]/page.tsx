@@ -126,10 +126,7 @@ export default function NotePage() {
         if (remoteHasPassword && !isAuthenticated) {
           setNeedsPassword(true);
         } else if (remoteContent !== null && remoteContent !== content) {
-          // This logic might be tricky with encrypted content. 
-          // For now, we assume polling stops if content is locked.
-          // A more robust solution might involve version numbers.
-          if (!hasPassword) {
+          if (!hasPassword || isAuthenticated) {
              setContent(remoteContent);
           }
         }
@@ -145,8 +142,7 @@ export default function NotePage() {
   const saveContent = useCallback(async (newContent: string) => {
     if (slug && isAuthenticated) {
       try {
-        // Pass password if the note is protected to allow for encryption
-        await saveNote(slug, newContent, hasPassword ? currentPassword : '');
+        await saveNote(slug, newContent, hasPassword ? currentPassword : undefined);
       } catch (error) {
         console.error("Error saving note:", error);
         toast({
@@ -196,21 +192,22 @@ export default function NotePage() {
 
   const handleSetPassword = async () => {
     // We pass the current content so it can be re-encrypted with the new password
-    await setPassword(slug, password);
+    await setPassword(slug, content, password);
     setHasPassword(!!password);
     setCurrentPassword(password);
     setPasswordState('');
     toast({
-        title: hasPassword ? "Password Updated!" : "Password Set!",
-        description: hasPassword ? "Your note's password has been updated." : "Your note is now password protected.",
+        title: password ? "Password Set!" : "Password Updated!",
+        description: password ? "Your note is now password protected." : "Your note's password has been updated.",
     });
   };
   
   const handleRemovePassword = async () => {
     // We pass the current content so it can be saved as plaintext
-    await setPassword(slug);
+    await setPassword(slug, content);
     setHasPassword(false);
     setCurrentPassword('');
+    setPasswordState('');
     toast({
         title: "Password Removed!",
         description: "Your note is no longer password protected.",
@@ -373,7 +370,7 @@ export default function NotePage() {
               <AlertDialogFooter>
                 <AlertDialogCancel onClick={() => setPasswordState('')}>Cancel</AlertDialogCancel>
                 {hasPassword && <AlertDialogAction onClick={handleRemovePassword} variant="destructive">Remove Password</AlertDialogAction>}
-                <AlertDialogAction onClick={handleSetPassword} disabled={!password}>
+                <AlertDialogAction onClick={handleSetPassword} disabled={!password && !hasPassword}>
                   {hasPassword ? "Update Password" : "Set Password"}
                 </AlertDialogAction>
               </AlertDialogFooter>

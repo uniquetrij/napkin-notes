@@ -5,12 +5,20 @@ import path from 'path';
 import crypto from 'crypto';
 
 const NOTES_DIR = path.join(process.cwd(), 'data', 'notes');
+
+// --- Encryption Configuration ---
+type EncryptionStrategy = 'PASSWORD' | 'SERVER_KEY' | 'SIMPLE';
+const ENCRYPTION_STRATEGY: EncryptionStrategy = (process.env.ENCRYPTION_STRATEGY as EncryptionStrategy) || 'PASSWORD';
+const SERVER_ENCRYPTION_KEY = process.env.SERVER_ENCRYPTION_KEY;
+
+// --- Cryptography Constants ---
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 16;
-const SALT_LENGTH = 64;
+const SALT_LENGTH = 64; // Note: We use the `created` timestamp string as a salt, so this is not used for key derivation length.
 const TAG_LENGTH = 16;
 const KEY_LENGTH = 32;
 const PBKDF2_ITERATIONS = 100000;
+
 
 // Ensure the notes directory exists
 if (!fs.existsSync(NOTES_DIR)) {
@@ -18,31 +26,40 @@ if (!fs.existsSync(NOTES_DIR)) {
 }
 
 type Note = {
-  content: string; // Can be plaintext or encrypted ciphertext
+  content: string; // Can be plaintext, base64, or AES encrypted ciphertext
   cloak: string; // Obfuscated key for password hash
   created: number;
   modified: number;
 };
 
-function getKey(password: string, salt: Buffer): Buffer {
+// --- Password Hashing (for cloak) ---
+function hashPassword(password: string, salt: string | number): string {
+  return crypto.createHash('sha256').update(password + salt).digest('hex');
+}
+
+// --- Strategy: PASSWORD (End-to-End Encryption) ---
+function getPasswordDerivedKey(password: string, salt: Buffer): Buffer {
     return crypto.pbkdf2Sync(password, salt, PBKDF2_ITERATIONS, KEY_LENGTH, 'sha512');
 }
 
-function encrypt(text: string, password: string, salt: Buffer): string {
+function encryptWithPassword(text: string, password: string, salt: Buffer): string {
     if (!password) return text;
-    const key = getKey(password, salt);
+    const key = getPasswordDerivedKey(password, salt);
     const iv = crypto.randomBytes(IV_LENGTH);
     const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
     const encrypted = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
     const tag = cipher.getAuthTag();
-    return Buffer.concat([iv, tag, encrypted]).toString('hex');
+    // Prefix to identify the content as encrypted
+    return 'enc:gcm:' + Buffer.concat([iv, tag, encrypted]).toString('hex');
 }
 
-function decrypt(ciphertext: string, password: string, salt: Buffer): string | null {
+function decryptWithPassword(ciphertext: string, password: string, salt: Buffer): string | null {
+    if (!password) return null;
+    if (!ciphertext.startsWith('enc:gcm:')) return ciphertext; // It's not encrypted with this method
+
     try {
-        if (!password) return ciphertext; // Should not happen if called correctly
-        const key = getKey(password, salt);
-        const buffer = Buffer.from(ciphertext, 'hex');
+        const key = getPasswordDerivedKey(password, salt);
+        const buffer = Buffer.from(ciphertext.substring(8), 'hex');
         const iv = buffer.subarray(0, IV_LENGTH);
         const tag = buffer.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH);
         const encrypted = buffer.subarray(IV_LENGTH + TAG_LENGTH);
@@ -50,18 +67,89 @@ function decrypt(ciphertext: string, password: string, salt: Buffer): string | n
         decipher.setAuthTag(tag);
         return decipher.update(encrypted, undefined, 'utf8') + decipher.final('utf8');
     } catch (error) {
-        console.error("Decryption failed:", error);
+        console.error("Decryption with password failed:", error);
         return null;
     }
 }
 
 
-function hashPassword(password: string, salt: string | number): string {
-  return crypto.createHash('sha256').update(password + salt).digest('hex');
+// --- Strategy: SERVER_KEY (Admin-Recoverable Encryption) ---
+function encryptWithServerKey(text: string): string {
+    if (!SERVER_ENCRYPTION_KEY || SERVER_ENCRYPTION_KEY.length !== 64) {
+        console.error("SERVER_ENCRYPTION_KEY is not configured correctly. Storing as plaintext.");
+        return text;
+    }
+    const key = Buffer.from(SERVER_ENCRYPTION_KEY, 'hex');
+    const iv = crypto.randomBytes(IV_LENGTH);
+    const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
+    const encrypted = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return 'enc:srv:' + Buffer.concat([iv, tag, encrypted]).toString('hex');
 }
 
+function decryptWithServerKey(ciphertext: string): string | null {
+    if (!ciphertext.startsWith('enc:srv:')) return ciphertext; // Not encrypted with this method
+
+    if (!SERVER_ENCRYPTION_KEY || SERVER_ENCRYPTION_KEY.length !== 64) {
+        console.error("SERVER_ENCRYPTION_KEY is not configured. Cannot decrypt.");
+        return null;
+    }
+    try {
+        const key = Buffer.from(SERVER_ENCRYPTION_KEY, 'hex');
+        const buffer = Buffer.from(ciphertext.substring(8), 'hex');
+        const iv = buffer.subarray(0, IV_LENGTH);
+        const tag = buffer.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH);
+        const encrypted = buffer.subarray(IV_LENGTH + TAG_LENGTH);
+        const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+        decipher.setAuthTag(tag);
+        return decipher.update(encrypted, undefined, 'utf8') + decipher.final('utf8');
+    } catch (error) {
+        console.error("Decryption with server key failed:", error);
+        return null;
+    }
+}
+
+// --- Strategy: SIMPLE (Base64 Obfuscation) ---
+function encryptWithSimple(text: string): string {
+    return 'enc:b64:' + Buffer.from(text, 'utf8').toString('base64');
+}
+
+function decryptWithSimple(ciphertext: string): string {
+    if (!ciphertext.startsWith('enc:b64:')) return ciphertext; // Not obfuscated
+    return Buffer.from(ciphertext.substring(8), 'base64').toString('utf8');
+}
+
+
+// --- Unified Encryption/Decryption Dispatchers ---
+function encryptContent(content: string, password: string, salt: Buffer): string {
+    if (ENCRYPTION_STRATEGY === 'PASSWORD') {
+        return encryptWithPassword(content, password, salt);
+    }
+    if (ENCRYPTION_STRATEGY === 'SERVER_KEY') {
+        return encryptWithServerKey(content);
+    }
+    if (ENCRYPTION_STRATEGY === 'SIMPLE') {
+        return encryptWithSimple(content);
+    }
+    return content; // No encryption
+}
+
+function decryptContent(content: string, password: string, salt: Buffer): string | null {
+    if (content.startsWith('enc:gcm:')) {
+        return decryptWithPassword(content, password, salt);
+    }
+    if (content.startsWith('enc:srv:')) {
+        return decryptWithServerKey(content);
+    }
+    if (content.startsWith('enc:b64:')) {
+        return decryptWithSimple(content);
+    }
+    return content; // Plaintext
+}
+
+
+// --- File System Operations ---
 function getNotePath(slug: string): string {
-  // Basic sanitization to prevent directory traversal
   const safeSlug = path.basename(slug);
   return path.join(NOTES_DIR, `${safeSlug}.json`);
 }
@@ -71,12 +159,12 @@ function readNoteFile(slug: string): Note | null {
   try {
     if (fs.existsSync(filePath)) {
       const data = fs.readFileSync(filePath, 'utf-8');
-      const note = JSON.parse(data);
-      // Backwards compatibility for notes without timestamps
+      const note: Note = JSON.parse(data);
       if (!note.created) {
         const stats = fs.statSync(filePath);
         note.created = stats.birthtimeMs;
         note.modified = stats.mtimeMs;
+        note.cloak = hashPassword('', note.created.toString());
       }
       return note;
     }
@@ -99,31 +187,37 @@ function isPasswordProtected(note: Note): boolean {
     return note.cloak !== hashPassword('', note.created.toString());
 }
 
+// --- Public API ---
 export async function getNote(slug: string): Promise<{ content: string | null, hasPassword: boolean }> {
   console.log(`[DB] Getting note for slug: ${slug}`);
   const note = readNoteFile(slug);
   if (!note) {
-    // For a new note, content is empty and it has no password.
     return { content: '', hasPassword: false };
   }
   
   const hasPassword = isPasswordProtected(note);
 
   if (hasPassword) {
+    // Content is protected, don't return it without the password.
     return { content: null, hasPassword: true };
   }
   
-  return { content: note.content, hasPassword: false };
+  // Note is not password-protected, so content should be plaintext.
+  // We can attempt to decrypt with non-password methods if needed.
+  const salt = Buffer.from(note.created.toString());
+  const decryptedContent = decryptContent(note.content, '', salt);
+
+  return { content: decryptedContent, hasPassword: false };
 }
 
 export async function getNoteWithPassword(slug: string, passwordAttempt: string): Promise<string | null> {
     console.log(`[DB] Getting note with password for slug: ${slug}`);
     const note = readNoteFile(slug);
-    if (note && note.cloak === hashPassword(passwordAttempt, note.created.toString())) {
-        if (isPasswordProtected(note)) {
-            return decrypt(note.content, passwordAttempt, Buffer.from(note.created.toString()));
-        }
-        return note.content; // It's not protected, but password was empty and correct
+    if (!note) return null;
+
+    if (note.cloak === hashPassword(passwordAttempt, note.created.toString())) {
+        const salt = Buffer.from(note.created.toString());
+        return decryptContent(note.content, passwordAttempt, salt);
     }
     return null;
 }
@@ -144,63 +238,46 @@ export async function saveNote(slug: string, content: string, password?: string)
     }
     
     note.modified = now;
+    
+    const salt = Buffer.from(note.created.toString());
+    const pass = password !== undefined ? password : '';
 
-    if (password !== undefined) {
-      // If a password is provided during save, it means we are authenticated
-      const salt = Buffer.from(note.created.toString());
-      if (isPasswordProtected(note)) {
-        note.content = encrypt(content, password, salt);
-      } else {
-        note.content = content;
-      }
+    if (isPasswordProtected(note)) {
+        note.content = encryptContent(content, pass, salt);
     } else {
-      // Unauthenticated save, assume content is what it should be
-      note.content = content;
+        note.content = content;
     }
 
     writeNoteFile(slug, note);
 }
 
-export async function setPassword(slug: string, password?: string): Promise<void> {
+export async function setPassword(slug: string, newContent: string, newPassword?: string): Promise<void> {
     console.log(`[DB] Setting password for slug: ${slug}`);
     const now = Date.now();
     let note = readNoteFile(slug);
+    const password = newPassword || '';
 
     if (!note) {
-      // Note doesn't exist, create it.
       const created = now;
-      note = {
-          content: '',
+      const salt = Buffer.from(created.toString());
+      const newCloak = hashPassword(password, created.toString());
+      const newNote: Note = {
+          content: password ? encryptContent(newContent, password, salt) : newContent,
           created: created,
           modified: now,
-          cloak: hashPassword(password || '', created.toString()),
+          cloak: newCloak,
       };
-      if (password) {
-        note.content = encrypt(note.content, password, Buffer.from(created.toString()));
-      }
-    } else {
-      const salt = Buffer.from(note.created.toString());
-      const wasPasswordProtected = isPasswordProtected(note);
-      const newPassword = password || '';
-      
-      let currentContent = note.content;
-      // If it was protected, we can't get the content without the old password,
-      // which we don't have here. This function is now for setting password on
-      // an unlocked note. We assume the content is plaintext.
-      // This is a simplification. A real app would need the old pass to decrypt.
-
-      if (password) { // Setting/changing password
-        note.content = encrypt(currentContent, newPassword, salt);
-      } else { // Removing password
-        // If it was protected, we can't decrypt it. This is a flaw.
-        // For now, we assume this is only called on an unlocked note.
-        note.content = currentContent;
-      }
-      
-      note.cloak = hashPassword(newPassword, note.created.toString());
-      note.modified = now;
+      writeNoteFile(slug, newNote);
+      return;
     }
     
+    note.modified = now;
+    note.cloak = hashPassword(password, note.created.toString());
+    const salt = Buffer.from(note.created.toString());
+    
+    // Always re-encrypt the content with the new settings.
+    note.content = password ? encryptContent(newContent, password, salt) : newContent;
+
     writeNoteFile(slug, note);
 }
 
@@ -220,8 +297,7 @@ export async function renameNote(oldSlug: string, newSlug:string): Promise<{ suc
     const note = readNoteFile(oldSlug);
     if (note) {
         note.modified = Date.now();
-        // Write to new file path then delete old one. fs.renameSync is simpler but doesn't allow modification.
-        fs.writeFileSync(newPath, JSON.stringify(note, null, 2), 'utf-8');
+        writeNoteFile(newSlug, note);
         fs.unlinkSync(oldPath);
         return { success: true };
     }
@@ -244,12 +320,11 @@ export async function duplicateNote(originalSlug: string, newSlug: string, origi
         return { success: false, message: 'New note name already exists.' };
     }
     
-    // If the original note was protected, we need the decrypted content passed in.
     const contentToCopy = originalContent !== undefined ? originalContent : originalNote.content;
 
     const now = Date.now();
     const newNote: Note = {
-        content: contentToCopy,
+        content: contentToCopy, // The duplicated note starts as plaintext
         created: now,
         modified: now,
         cloak: hashPassword('', now.toString()), // New notes are not password protected
@@ -258,7 +333,6 @@ export async function duplicateNote(originalSlug: string, newSlug: string, origi
     writeNoteFile(newSlug, newNote);
     return { success: true };
 }
-
 
 export async function deleteNote(slug: string): Promise<void> {
   console.log(`[DB] Deleting note for slug: ${slug}`);
