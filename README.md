@@ -6,7 +6,13 @@ To get started, take a look at src/app/page.tsx.
 
 ## Configuration
 
-This application supports different security models for storing note content. You can configure this using environment variables in the `.env` file.
+This application can be configured using environment variables in the `.env` file.
+
+### `DB_TYPE`
+
+This variable is reserved for future use to allow switching between different database backends.
+
+*   **`fs`** (Default): Stores notes as JSON files on the local filesystem in the `data/` directory.
 
 ### `ENCRYPTION_STRATEGY`
 
@@ -19,3 +25,11 @@ This variable determines how the content of password-protected notes is stored.
 ### `SERVER_ENCRYPTION_KEY`
 
 A 64-character hex string (representing 32 bytes) used as the secret encryption key when `ENCRYPTION_STRATEGY` is set to `SERVER_KEY`. This key must be kept secret. A new key can be generated if needed.
+
+### `USE_CONTEXT_PATH`
+
+Set this to `true` if you plan to deploy the application to a sub-path of a domain (e.g., `https://example.com/mynotes`).
+
+### `CONTEXT_PATH`
+
+Specifies the sub-path where the application will be hosted when `USE_CONTEXT_PATH` is set to `true`. For example, if you set this to `/mynotes`, your application will be accessible at `https://yourdomain.com/mynotes`.
