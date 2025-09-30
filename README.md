@@ -10,9 +10,7 @@ This application can be configured using environment variables in the `.env` fil
 
 ### `DB_TYPE`
 
-This variable is reserved for future use to allow switching between different database backends.
-
-*   **`fs`** (Default): Stores notes as JSON files on the local filesystem in the `data/` directory.
+This variable is reserved for future use to allow switching between different database backends. Currently, the only implementation stores notes as JSON files on the local filesystem in the `data/` directory.
 
 ### `ENCRYPTION_STRATEGY`
 
