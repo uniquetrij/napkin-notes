@@ -2,6 +2,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 
 const NOTES_DIR = path.join(process.cwd(), 'data', 'notes');
 
@@ -12,8 +13,12 @@ if (!fs.existsSync(NOTES_DIR)) {
 
 type Note = {
   content: string;
-  password?: string;
+  p_hash?: string; // Obfuscated key for password hash
 };
+
+function hashPassword(password: string): string {
+  return crypto.createHash('sha256').update(password).digest('hex');
+}
 
 function getNotePath(slug: string): string {
   // Basic sanitization to prevent directory traversal
@@ -49,7 +54,7 @@ export async function getNote(slug: string): Promise<{ content: string | null, h
   if (!note) {
     return { content: '', hasPassword: false };
   }
-  if (note.password) {
+  if (note.p_hash) {
     return { content: null, hasPassword: true };
   }
   return { content: note.content, hasPassword: false };
@@ -58,7 +63,7 @@ export async function getNote(slug: string): Promise<{ content: string | null, h
 export async function getNoteWithPassword(slug: string, passwordAttempt: string): Promise<string | null> {
     console.log(`[DB] Getting note with password for slug: ${slug}`);
     const note = readNoteFile(slug);
-    if (note && note.password === passwordAttempt) {
+    if (note && note.p_hash === hashPassword(passwordAttempt)) {
         return note.content;
     }
     return null;
@@ -75,9 +80,9 @@ export async function setPassword(slug: string, password?: string): Promise<void
     console.log(`[DB] Setting password for slug: ${slug}`);
     const note = readNoteFile(slug) || { content: '' };
     if (password) {
-        note.password = password;
+        note.p_hash = hashPassword(password);
     } else {
-        delete note.password;
+        delete note.p_hash;
     }
     writeNoteFile(slug, note);
 }
