@@ -2,10 +2,10 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getNote, saveNote, renameNote, deleteNote, getNoteWithPassword, setPassword } from '@/lib/db';
+import { getNote, saveNote, renameNote, deleteNote, getNoteWithPassword, setPassword, duplicateNote } from '@/lib/db';
 import Editor from '@/components/editor/editor';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Home, Share2, Users, Edit, Trash2, Download, Lock, Unlock } from 'lucide-react';
+import { Home, Share2, Users, Edit, Trash2, Download, Lock, Unlock, Copy } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -239,6 +239,23 @@ export default function NotePage() {
       setNewSlug(slug);
     }
   };
+
+  const handleDuplicate = async () => {
+    const { success, newSlug } = await duplicateNote(slug);
+    if (success && newSlug) {
+      toast({
+        title: "Note duplicated!",
+        description: `Created a copy at "${newSlug}".`,
+      });
+      router.push(`/${newSlug}`);
+    } else {
+      toast({
+        variant: "destructive",
+        title: "Error duplicating note",
+        description: "Could not create a copy of the note.",
+      });
+    }
+  };
   
   const handleDelete = async () => {
     await deleteNote(slug);
@@ -279,6 +296,9 @@ export default function NotePage() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        <Button variant="ghost" size="icon" title="Duplicate Note" onClick={handleDuplicate} disabled={!isAuthenticated}>
+          <Copy className="h-5 w-5" />
+        </Button>
         <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="ghost" size="icon" title={hasPassword ? "Manage Password" : "Set Password"} disabled={!isAuthenticated}>

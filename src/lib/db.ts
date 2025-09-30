@@ -150,6 +150,33 @@ export async function renameNote(oldSlug: string, newSlug: string): Promise<{ su
   }
 }
 
+export async function duplicateNote(slug: string): Promise<{ success: boolean; newSlug?: string }> {
+    console.log(`[DB] Duplicating note for slug: ${slug}`);
+    const originalNote = readNoteFile(slug);
+    if (!originalNote) {
+        return { success: false };
+    }
+
+    let newSlug = `${slug}-copy`;
+    let counter = 2;
+    while (fs.existsSync(getNotePath(newSlug))) {
+        newSlug = `${slug}-copy-${counter}`;
+        counter++;
+    }
+
+    const now = Date.now();
+    const newNote: Note = {
+        content: originalNote.content,
+        created: now,
+        modified: now,
+        cloak: hashPassword('', now), // New notes are not password protected
+    };
+
+    writeNoteFile(newSlug, newNote);
+    return { success: true, newSlug };
+}
+
+
 export async function deleteNote(slug: string): Promise<void> {
   console.log(`[DB] Deleting note for slug: ${slug}`);
   const filePath = getNotePath(slug);
