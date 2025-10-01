@@ -20,10 +20,6 @@ This variable determines how the content of password-protected notes is stored.
 
 A 64-character hex string (representing 32 bytes) used as the secret encryption key when `ENCRYPTION_STRATEGY` is set to `SERVER_KEY`. This key must be kept secret. A new key can be generated if needed.
 
-### `USE_CONTEXT_PATH`
-
-Set this to `true` if you plan to deploy the application to a sub-path of a domain (e.g., `https://example.com/mynotes`).
-
 ### `CONTEXT_PATH`
 
-Specifies the sub-path where the application will be hosted when `USE_CONTEXT_PATH` is set to `true`. For example, if you set this to `/mynotes`, your application will be accessible at `https://yourdomain.com/mynotes`.
+Specifies the sub-path where the application will be hosted (e.g., `https://example.com/mynotes`). For example, if you set this to `/mynotes`, your application will be accessible at `https://yourdomain.com/mynotes`. If left empty, the application will be served from the root of the domain.
