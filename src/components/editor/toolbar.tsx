@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
-  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3, WrapText, Subscript, Superscript, Indent, Outdent, Minus, RemoveFormatting, Paperclip
+  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3, WrapText, Subscript, Superscript, Indent, Outdent, Minus, RemoveFormatting, Paperclip, Link
 } from 'lucide-react';
 import {
   Tooltip,
@@ -21,6 +21,13 @@ interface EditorToolbarProps {
 const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile }: EditorToolbarProps) => {
   const execCmd = (command: string, value?: string) => {
     document.execCommand(command, false, value);
+  };
+
+  const handleLink = () => {
+    const url = prompt('Enter the URL');
+    if (url) {
+      execCmd('createLink', url);
+    }
   };
 
   const commands = [
@@ -90,6 +97,11 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile }: EditorToo
          <TooltipButton command={{name: 'Attach file'}}>
             <Button variant="ghost" size="icon" onClick={onAttachFile} aria-label="Attach file">
                 <Paperclip className="h-4 w-4" />
+            </Button>
+        </TooltipButton>
+         <TooltipButton command={{name: 'Insert link'}}>
+            <Button variant="ghost" size="icon" onClick={handleLink} aria-label="Insert link">
+                <Link className="h-4 w-4" />
             </Button>
         </TooltipButton>
         <TooltipButton command={{name: 'Toggle Text Wrap'}}>
