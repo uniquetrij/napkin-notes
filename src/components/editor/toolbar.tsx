@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
-  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3, WrapText, Subscript, Superscript, Indent, Outdent, Minus, RemoveFormatting
+  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3, WrapText, Subscript, Superscript, Indent, Outdent, Minus, RemoveFormatting, Paperclip
 } from 'lucide-react';
 import {
   Tooltip,
@@ -15,9 +15,10 @@ import {
 interface EditorToolbarProps {
     onWrapTextToggle: () => void;
     isTextWrap: boolean;
+    onAttachFile: () => void;
 }
 
-const EditorToolbar = ({ onWrapTextToggle, isTextWrap }: EditorToolbarProps) => {
+const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile }: EditorToolbarProps) => {
   const execCmd = (command: string, value?: string) => {
     document.execCommand(command, false, value);
   };
@@ -86,6 +87,11 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap }: EditorToolbarProps) => 
           </TooltipButton>
         ))}
         <Separator orientation="vertical" className="h-6 mx-1" />
+         <TooltipButton command={{name: 'Attach file'}}>
+            <Button variant="ghost" size="icon" onClick={onAttachFile} aria-label="Attach file">
+                <Paperclip className="h-4 w-4" />
+            </Button>
+        </TooltipButton>
         <TooltipButton command={{name: 'Toggle Text Wrap'}}>
             <Button variant={isTextWrap ? "secondary" : "ghost"} size="icon" onClick={onWrapTextToggle} aria-label="Toggle Text Wrap">
                 <WrapText className="h-4 w-4" />
