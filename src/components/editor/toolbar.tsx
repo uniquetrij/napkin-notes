@@ -16,9 +16,10 @@ interface EditorToolbarProps {
     onWrapTextToggle: () => void;
     isTextWrap: boolean;
     onAttachFile: () => void;
+    onClear: () => void;
 }
 
-const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile }: EditorToolbarProps) => {
+const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: EditorToolbarProps) => {
   const execCmd = (command: string, value?: string) => {
     document.execCommand(command, false, value);
   };
@@ -93,6 +94,11 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile }: EditorToo
             </Button>
           </TooltipButton>
         ))}
+         <TooltipButton command={{name: 'Clear All Content'}}>
+            <Button variant="ghost" size="icon" onClick={onClear} aria-label="Clear All Content">
+                <RemoveFormatting className="h-4 w-4" />
+            </Button>
+        </TooltipButton>
         <Separator orientation="vertical" className="h-6 mx-1" />
          <TooltipButton command={{name: 'Attach file'}}>
             <Button variant="ghost" size="icon" onClick={onAttachFile} aria-label="Attach file">

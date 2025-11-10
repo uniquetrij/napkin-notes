@@ -36,6 +36,13 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
     }
   };
 
+  const handleClear = () => {
+    if (editorRef.current) {
+      editorRef.current.innerHTML = '';
+      handleInput();
+    }
+  };
+
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragging(true);
@@ -128,6 +135,7 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
         onWrapTextToggle={() => setIsTextWrap(!isTextWrap)} 
         isTextWrap={isTextWrap}
         onAttachFile={triggerFileSelect}
+        onClear={handleClear}
       />
       <input 
         type="file" 
