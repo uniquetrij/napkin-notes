@@ -4,7 +4,7 @@
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
-  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3, WrapText, Subscript, Superscript, Indent, Outdent, Minus, RemoveFormatting, Paperclip, Link
+  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3, WrapText, Subscript, Superscript, Indent, Outdent, Minus, RemoveFormatting, Paperclip, Link, Undo, Redo
 } from 'lucide-react';
 import {
   Tooltip,
@@ -63,6 +63,8 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
   ];
   
   const utilityCommands = [
+    { icon: Undo, cmd: 'undo', name: 'Undo' },
+    { icon: Redo, cmd: 'redo', name: 'Redo' },
     { icon: Outdent, cmd: 'outdent', name: 'Outdent' },
     { icon: Indent, cmd: 'indent', name: 'Indent' },
     { icon: Minus, cmd: 'insertHorizontalRule', name: 'Horizontal Rule' },
