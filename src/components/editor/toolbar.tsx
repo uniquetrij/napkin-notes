@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,17 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 
 interface EditorToolbarProps {
     onWrapTextToggle: () => void;
@@ -94,11 +106,27 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
             </Button>
           </TooltipButton>
         ))}
-         <TooltipButton command={{name: 'Clear All Content'}}>
-            <Button variant="ghost" size="icon" onClick={onClear} aria-label="Clear All Content">
-                <RemoveFormatting className="h-4 w-4" />
-            </Button>
-        </TooltipButton>
+        <AlertDialog>
+          <TooltipButton command={{name: 'Clear All Content'}}>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Clear All Content">
+                  <RemoveFormatting className="h-4 w-4" />
+              </Button>
+            </AlertDialogTrigger>
+          </TooltipButton>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This action cannot be undone. This will permanently clear all content from the editor.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={onClear}>Continue</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <Separator orientation="vertical" className="h-6 mx-1" />
          <TooltipButton command={{name: 'Attach file'}}>
             <Button variant="ghost" size="icon" onClick={onAttachFile} aria-label="Attach file">
