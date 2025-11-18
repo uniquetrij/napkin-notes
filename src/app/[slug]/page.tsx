@@ -289,7 +289,7 @@ export default function NotePage() {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="w-16 bg-card border-r flex flex-col items-center py-2 space-y-2">
+      <aside className="w-16 bg-card border-r flex flex-col items-center py-2 space-y-1">
         <Button variant="ghost" size="icon" onClick={() => router.push('/')} title="Home">
           <Home className="h-5 w-5" />
         </Button>
@@ -396,13 +396,15 @@ export default function NotePage() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        
+        <div className="flex-grow"></div>
+
         <Button variant="ghost" size="icon" onClick={handleShare} title="Share Note">
           <Share2 className="h-5 w-5" />
         </Button>
         <Button variant="ghost" size="icon" onClick={handleDownload} title="Download Note" disabled={!isAuthenticated}>
           <Download className="h-5 w-5" />
         </Button>
-        <div className="flex-grow"></div>
         <ThemeToggle />
         <div className="relative" title="You are online">
           <Users className="h-5 w-5 text-muted-foreground"/>
@@ -432,3 +434,5 @@ export default function NotePage() {
     </div>
   );
 }
+
+    
