@@ -25,25 +25,30 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
     const editor = editorRef.current;
     if (!editor) return;
 
-    // A simple way to estimate lines for contentEditable.
-    // We count block elements and add an estimate for wrapped text lines.
-    const blockElements = editor.querySelectorAll('p, h1, h2, h3, div, blockquote, li, pre');
-    let count = blockElements.length > 0 ? 0 : 1;
-
-    if (blockElements.length === 0 && editor.innerText.trim() === '') {
-        setLineCount(1);
-        return;
-    }
-    
-    if (blockElements.length > 0) {
-        count = blockElements.length;
+    // This logic counts direct child block-level elements of the editor.
+    // It's more stable than trying to calculate wrapped lines.
+    const childNodes = editor.childNodes;
+    let count = 0;
+    if (childNodes.length === 0) {
+      count = 1;
     } else {
-        // Fallback for plain text nodes
-        const text = editor.innerText || '';
-        count = text.split('\n').length;
+        childNodes.forEach(node => {
+            // Count element nodes and non-empty text nodes that are direct children
+            if (node.nodeType === Node.ELEMENT_NODE) {
+                count++;
+            } else if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim() !== '') {
+                count++;
+            }
+        });
     }
-    
-    setLineCount(count > 0 ? count : 1);
+
+    // A special case for a single <p><br></p> which means one empty line.
+    if (childNodes.length === 1 && (childNodes[0] as HTMLElement).tagName === 'P' && ((childNodes[0] as HTMLElement).innerHTML === '<br>' || (childNodes[0] as HTMLElement).innerHTML === '')) {
+      count = 1;
+    }
+
+
+    setLineCount(Math.max(1, count));
 
     if (lineNumbersRef.current) {
         lineNumbersRef.current.scrollTop = editor.scrollTop;
@@ -63,9 +68,6 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content]);
 
-  useEffect(() => {
-    updateLineNumbers();
-  }, [isTextWrap, content, updateLineNumbers]);
 
   useEffect(() => {
       const editor = editorRef.current;
@@ -88,6 +90,9 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
       };
       
       editor.addEventListener('scroll', handleScroll);
+      
+      // Initial update
+      updateLineNumbers();
 
       return () => {
         observer.disconnect();
@@ -103,10 +108,19 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
       updateLineNumbers();
     }
   };
+  
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Ensure Enter key creates a new paragraph for consistent line counting
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        document.execCommand('insertParagraph');
+    }
+  };
+
 
   const handleClear = () => {
     if (editorRef.current) {
-      editorRef.current.innerHTML = '';
+      editorRef.current.innerHTML = '<p><br></p>'; // Start with a clean paragraph
       handleInput();
     }
   };
@@ -193,7 +207,7 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
   };
 
   return (
-    <div className={cn("flex flex-col h-full bg-card rounded-lg relative", className)}>
+    <div className={cn("flex flex-col h-full bg-card relative", className)}>
        {isDragging && (
         <div className="absolute inset-0 bg-primary/10 border-2 border-dashed border-primary rounded-lg flex items-center justify-center pointer-events-none z-10">
           <p className="text-primary font-semibold">Drop file to upload</p>
@@ -216,9 +230,9 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
       <div className="flex flex-1 relative">
         <div 
           ref={lineNumbersRef}
-          className="w-12 font-mono text-right pr-2 py-6 text-muted-foreground select-none bg-muted/50 rounded-bl-lg overflow-hidden"
+          className="w-12 font-mono text-right pr-3 py-[1.125rem] text-muted-foreground select-none bg-muted/30 overflow-hidden"
           aria-hidden="true"
-          style={{ lineHeight: '1.7' }}
+          style={{ lineHeight: '1.7rem' }}
         >
           {Array.from({ length: lineCount }, (_, i) => (
             <div key={i}>{i + 1}</div>
@@ -227,17 +241,19 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
         <div
           ref={editorRef}
           onInput={handleInput}
+          onKeyDown={handleKeyDown}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           contentEditable
           suppressContentEditableWarning
           className={cn(
-            "prose prose-slate dark:prose-invert max-w-none flex-1 py-6 pl-2 pr-6 rounded-br-lg focus:outline-none overflow-y-auto",
+            "prose prose-slate dark:prose-invert max-w-none flex-1 p-4 focus:outline-none overflow-y-auto",
+            "prose-p:my-0 prose-h1:my-0 prose-h2:my-0 prose-h3:my-0 prose-blockquote:my-0 prose-ul:my-0 prose-ol:my-0 prose-pre:my-0",
             !isTextWrap && "whitespace-pre",
             isDragging && 'opacity-50'
           )}
-          style={{ minHeight: '500px', lineHeight: '1.7' }}
+          style={{ minHeight: '500px', lineHeight: '1.7rem' }}
           data-placeholder="Start writing or drop a file..."
         >
         </div>
@@ -247,3 +263,5 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
 };
 
 export default Editor;
+
+    
