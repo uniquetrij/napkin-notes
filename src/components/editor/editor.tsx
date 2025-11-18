@@ -16,9 +16,21 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isTextWrap, setIsTextWrap] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
+  const [lineCount, setLineCount] = useState(1);
 
   // To prevent re-rendering on every content change from user input
   const isUserTyping = useRef(false);
+
+  const updateLineCount = useCallback(() => {
+    const editor = editorRef.current;
+    if (editor) {
+        // A simple way to count lines is to count the block-level children.
+        // This is more stable than trying to calculate visual lines with wrapping.
+        const lines = editor.querySelectorAll('p, h1, h2, h3, blockquote, pre, li');
+        // Ensure at least 1 line is always shown.
+        setLineCount(Math.max(1, lines.length));
+    }
+  }, []);
 
   const syncScroll = useCallback(() => {
     const editor = editorRef.current;
@@ -33,6 +45,7 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
     const editor = editorRef.current;
     if (editor && !isUserTyping.current && editor.innerHTML !== content) {
       editor.innerHTML = content;
+      updateLineCount();
     }
     if(isUserTyping.current) {
         isUserTyping.current = false;
@@ -47,19 +60,33 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
 
       editor.addEventListener('scroll', syncScroll);
       
+      const observer = new MutationObserver(() => {
+        updateLineCount();
+        syncScroll();
+      });
+
+      observer.observe(editor, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+      });
+
       // Initial sync
+      updateLineCount();
       syncScroll();
 
       return () => {
         editor.removeEventListener('scroll', syncScroll);
+        observer.disconnect();
       }
-  }, [syncScroll]);
+  }, [syncScroll, updateLineCount]);
 
 
   const handleInput = () => {
     if (editorRef.current) {
       isUserTyping.current = true;
       onChange(editorRef.current.innerHTML);
+      updateLineCount();
     }
   };
   
@@ -205,8 +232,8 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
                     paddingTop: '0.85rem'
                 }}
             >
-                {Array.from({ length: 100 }).map((_, i) => (
-                    <div key={i} className="relative text-right pr-1 font-mono text-xs text-muted-foreground" style={{height: '3.4rem'}}>
+                {Array.from({ length: lineCount }).map((_, i) => (
+                    <div key={i} className="relative text-right pr-1 font-mono text-xs text-muted-foreground" style={{height: '1.7rem'}}>
                        {i+1}
                     </div>
                 ))}
@@ -224,7 +251,6 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
           suppressContentEditableWarning
           className={cn(
             "prose prose-slate dark:prose-invert max-w-none flex-1 p-4 focus:outline-none overflow-y-auto",
-            // This is the key change: ensure all block elements have consistent vertical spacing
             "prose-p:my-0 prose-h1:my-0 prose-h2:my-0 prose-h3:my-0 prose-blockquote:my-0 prose-ul:my-0 prose-ol:my-0 prose-pre:my-0 prose-p:min-h-[1.7rem]",
             !isTextWrap && "whitespace-pre",
             isDragging && 'opacity-50'
