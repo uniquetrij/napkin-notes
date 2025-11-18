@@ -4,7 +4,7 @@
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
-  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3, WrapText, Subscript, Superscript, Indent, Outdent, Minus, RemoveFormatting, Paperclip, Link, Undo, Redo, Trash2
+  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3, WrapText, Subscript, Superscript, Indent, Outdent, Minus, RemoveFormatting, Paperclip, Link, Undo, Redo, X
 } from 'lucide-react';
 import {
   Tooltip,
@@ -133,10 +133,10 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
           </TooltipButton>
         ))}
         <AlertDialog>
-          <TooltipButton command={{name: 'Clear All Content', icon: Trash2}}>
+          <TooltipButton command={{name: 'Clear All Content', icon: X}}>
             <AlertDialogTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Clear All Content">
-                  <Trash2 className="h-4 w-4" />
+                  <X className="h-4 w-4" />
               </Button>
             </AlertDialogTrigger>
           </TooltipButton>
