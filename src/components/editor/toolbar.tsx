@@ -133,7 +133,7 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
           </TooltipButton>
         ))}
         <AlertDialog>
-          <TooltipButton command={{name: 'Clear All Content'}}>
+          <TooltipButton command={{name: 'Clear All Content', icon: Trash2}}>
             <AlertDialogTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Clear All Content">
                   <Trash2 className="h-4 w-4" />
@@ -153,7 +153,7 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        <TooltipButton command={{name: 'Toggle Text Wrap'}}>
+        <TooltipButton command={{name: 'Toggle Text Wrap', icon: WrapText}}>
             <Button variant={isTextWrap ? "secondary" : "ghost"} size="icon" onClick={onWrapTextToggle} aria-label="Toggle Text Wrap">
                 <WrapText className="h-4 w-4" />
             </Button>

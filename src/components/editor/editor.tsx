@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { cn } from '@/lib/utils';
 import EditorToolbar from './toolbar';
 
@@ -12,27 +12,95 @@ interface EditorProps {
 
 const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
   const editorRef = useRef<HTMLDivElement>(null);
+  const lineNumbersRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isTextWrap, setIsTextWrap] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
-  
+  const [lineCount, setLineCount] = useState(1);
+
   // To prevent re-rendering on every content change from user input
   const isUserTyping = useRef(false);
+
+  const updateLineNumbers = useCallback(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+
+    // A simple way to estimate lines for contentEditable.
+    // We count block elements and add an estimate for wrapped text lines.
+    const blockElements = editor.querySelectorAll('p, h1, h2, h3, div, blockquote, li, pre');
+    let count = blockElements.length > 0 ? 0 : 1;
+
+    if (blockElements.length === 0 && editor.innerText.trim() === '') {
+        setLineCount(1);
+        return;
+    }
+    
+    if (blockElements.length > 0) {
+        count = blockElements.length;
+    } else {
+        // Fallback for plain text nodes
+        const text = editor.innerText || '';
+        count = text.split('\n').length;
+    }
+    
+    setLineCount(count > 0 ? count : 1);
+
+    if (lineNumbersRef.current) {
+        lineNumbersRef.current.scrollTop = editor.scrollTop;
+    }
+  }, []);
+
 
   useEffect(() => {
     const editor = editorRef.current;
     if (editor && !isUserTyping.current && editor.innerHTML !== content) {
       editor.innerHTML = content;
+      updateLineNumbers();
     }
     if(isUserTyping.current) {
         isUserTyping.current = false;
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content]);
+
+  useEffect(() => {
+    updateLineNumbers();
+  }, [isTextWrap, content, updateLineNumbers]);
+
+  useEffect(() => {
+      const editor = editorRef.current;
+      if (!editor) return;
+
+      const observer = new MutationObserver(() => {
+          updateLineNumbers();
+      });
+
+      observer.observe(editor, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+      });
+      
+      const handleScroll = () => {
+        if (lineNumbersRef.current) {
+            lineNumbersRef.current.scrollTop = editor.scrollTop;
+        }
+      };
+      
+      editor.addEventListener('scroll', handleScroll);
+
+      return () => {
+        observer.disconnect();
+        editor.removeEventListener('scroll', handleScroll);
+      }
+  }, [updateLineNumbers]);
+
 
   const handleInput = () => {
     if (editorRef.current) {
       isUserTyping.current = true;
       onChange(editorRef.current.innerHTML);
+      updateLineNumbers();
     }
   };
 
@@ -145,22 +213,34 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
         multiple
         accept="image/*,video/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
       />
-      <div
-        ref={editorRef}
-        onInput={handleInput}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        contentEditable
-        suppressContentEditableWarning
-        className={cn(
-          "prose prose-slate dark:prose-invert max-w-none flex-1 p-6 rounded-b-lg focus:outline-none",
-          !isTextWrap && "whitespace-pre",
-           isDragging && 'opacity-50'
-        )}
-        style={{ minHeight: '500px' }}
-        data-placeholder="Start writing or drop a file..."
-      >
+      <div className="flex flex-1 relative">
+        <div 
+          ref={lineNumbersRef}
+          className="w-12 text-right pr-2 py-6 text-muted-foreground select-none bg-card rounded-bl-lg overflow-hidden"
+          aria-hidden="true"
+          style={{ lineHeight: '1.7' }}
+        >
+          {Array.from({ length: lineCount }, (_, i) => (
+            <div key={i}>{i + 1}</div>
+          ))}
+        </div>
+        <div
+          ref={editorRef}
+          onInput={handleInput}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          contentEditable
+          suppressContentEditableWarning
+          className={cn(
+            "prose prose-slate dark:prose-invert max-w-none flex-1 py-6 pl-2 pr-6 rounded-br-lg focus:outline-none overflow-y-auto",
+            !isTextWrap && "whitespace-pre",
+            isDragging && 'opacity-50'
+          )}
+          style={{ minHeight: '500px', lineHeight: '1.7' }}
+          data-placeholder="Start writing or drop a file..."
+        >
+        </div>
       </div>
     </div>
   );
