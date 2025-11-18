@@ -43,6 +43,13 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
     }
   };
 
+  const handleClearFormatting = () => {
+    execCmd('removeFormat');
+    // 'removeFormat' doesn't reliably handle block elements like headings,
+    // so we explicitly convert them back to paragraphs.
+    execCmd('formatBlock', 'p');
+  };
+
   const historyCommands = [
     { icon: Undo, cmd: 'undo', name: 'Undo' },
     { icon: Redo, cmd: 'redo', name: 'Redo' },
@@ -76,7 +83,7 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
   ];
   
   const utilityCommands = [
-    { icon: RemoveFormatting, cmd: 'removeFormat', name: 'Clear Formatting'},
+    { icon: RemoveFormatting, cmd: 'removeFormat', name: 'Clear Formatting', action: handleClearFormatting },
   ];
 
   const TooltipButton = ({ command, children }: { command?: {icon: React.ElementType, name: string, cmd?: string, val?: string}, children: React.ReactNode }) => (
@@ -127,7 +134,7 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
         <Separator orientation="vertical" className="h-6 mx-1" />
         {utilityCommands.map(c => (
           <TooltipButton key={c.cmd} command={c}>
-            <Button variant="ghost" size="icon" onClick={() => execCmd(c.cmd)} aria-label={c.name}>
+            <Button variant="ghost" size="icon" onClick={c.action || (() => execCmd(c.cmd))} aria-label={c.name}>
               <c.icon className="h-4 w-4" />
             </Button>
           </TooltipButton>
