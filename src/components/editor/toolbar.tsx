@@ -4,7 +4,7 @@
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
-  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3, WrapText, Subscript, Superscript, Indent, Outdent, Minus, RemoveFormatting, Paperclip, Link, Undo, Redo
+  Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Heading1, Heading2, Heading3, WrapText, Subscript, Superscript, Indent, Outdent, Minus, RemoveFormatting, Paperclip, Link, Undo, Redo, Trash2
 } from 'lucide-react';
 import {
   Tooltip,
@@ -43,15 +43,11 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
     }
   };
 
-  const commands = [
-    { icon: Bold, cmd: 'bold', name: 'Bold' },
-    { icon: Italic, cmd: 'italic', name: 'Italic' },
-    { icon: Underline, cmd: 'underline', name: 'Underline' },
-    { icon: Strikethrough, cmd: 'strikethrough', name: 'Strikethrough' },
-    { icon: Superscript, cmd: 'superscript', name: 'Superscript' },
-    { icon: Subscript, cmd: 'subscript', name: 'Subscript' },
+  const historyCommands = [
+    { icon: Undo, cmd: 'undo', name: 'Undo' },
+    { icon: Redo, cmd: 'redo', name: 'Redo' },
   ];
-  
+
   const blockCommands = [
     { icon: Heading1, cmd: 'formatBlock', val: 'h1', name: 'Heading 1'},
     { icon: Heading2, cmd: 'formatBlock', val: 'h2', name: 'Heading 2'},
@@ -60,16 +56,28 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
     { icon: ListOrdered, cmd: 'insertOrderedList', name: 'Numbered List' },
     { icon: Quote, cmd: 'formatBlock', val: 'blockquote', name: 'Quote' },
     { icon: Code, cmd: 'formatBlock', val: 'pre', name: 'Code Block' },
-  ];
-  
-  const utilityCommands = [
-    { icon: Undo, cmd: 'undo', name: 'Undo' },
-    { icon: Redo, cmd: 'redo', name: 'Redo' },
     { icon: Outdent, cmd: 'outdent', name: 'Outdent' },
     { icon: Indent, cmd: 'indent', name: 'Indent' },
     { icon: Minus, cmd: 'insertHorizontalRule', name: 'Horizontal Rule' },
+  ];
+
+  const inlineCommands = [
+    { icon: Bold, cmd: 'bold', name: 'Bold' },
+    { icon: Italic, cmd: 'italic', name: 'Italic' },
+    { icon: Underline, cmd: 'underline', name: 'Underline' },
+    { icon: Strikethrough, cmd: 'strikethrough', name: 'Strikethrough' },
+    { icon: Superscript, cmd: 'superscript', name: 'Superscript' },
+    { icon: Subscript, cmd: 'subscript', name: 'Subscript' },
+  ];
+  
+  const insertCommands = [
+    { icon: Link, cmd: 'createLink', name: 'Insert Link', action: handleLink },
+    { icon: Paperclip, cmd: 'attachFile', name: 'Attach File', action: onAttachFile },
+  ];
+  
+  const utilityCommands = [
     { icon: RemoveFormatting, cmd: 'removeFormat', name: 'Clear Formatting'},
-  ]
+  ];
 
   const TooltipButton = ({ command, children }: { command?: {icon: React.ElementType, name: string, cmd?: string, val?: string}, children: React.ReactNode }) => (
     <Tooltip>
@@ -85,7 +93,7 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
   return (
     <TooltipProvider>
       <div className="p-2 border-b bg-transparent flex items-center gap-1 flex-wrap">
-        {commands.map(c => (
+        {historyCommands.map(c => (
           <TooltipButton key={c.cmd} command={c}>
             <Button variant="ghost" size="icon" onClick={() => execCmd(c.cmd)} aria-label={c.name}>
               <c.icon className="h-4 w-4" />
@@ -96,6 +104,22 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
         {blockCommands.map(c => (
            <TooltipButton key={c.name} command={c}>
             <Button variant="ghost" size="icon" onClick={() => execCmd(c.cmd, c.val)} aria-label={c.name}>
+              <c.icon className="h-4 w-4" />
+            </Button>
+          </TooltipButton>
+        ))}
+        <Separator orientation="vertical" className="h-6 mx-1" />
+        {inlineCommands.map(c => (
+          <TooltipButton key={c.cmd} command={c}>
+            <Button variant="ghost" size="icon" onClick={() => execCmd(c.cmd)} aria-label={c.name}>
+              <c.icon className="h-4 w-4" />
+            </Button>
+          </TooltipButton>
+        ))}
+        <Separator orientation="vertical" className="h-6 mx-1" />
+        {insertCommands.map(c => (
+          <TooltipButton key={c.cmd} command={c}>
+            <Button variant="ghost" size="icon" onClick={c.action} aria-label={c.name}>
               <c.icon className="h-4 w-4" />
             </Button>
           </TooltipButton>
@@ -112,7 +136,7 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
           <TooltipButton command={{name: 'Clear All Content'}}>
             <AlertDialogTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Clear All Content">
-                  <RemoveFormatting className="h-4 w-4" />
+                  <Trash2 className="h-4 w-4" />
               </Button>
             </AlertDialogTrigger>
           </TooltipButton>
@@ -129,17 +153,6 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        <Separator orientation="vertical" className="h-6 mx-1" />
-         <TooltipButton command={{name: 'Attach file'}}>
-            <Button variant="ghost" size="icon" onClick={onAttachFile} aria-label="Attach file">
-                <Paperclip className="h-4 w-4" />
-            </Button>
-        </TooltipButton>
-         <TooltipButton command={{name: 'Insert link'}}>
-            <Button variant="ghost" size="icon" onClick={handleLink} aria-label="Insert link">
-                <Link className="h-4 w-4" />
-            </Button>
-        </TooltipButton>
         <TooltipButton command={{name: 'Toggle Text Wrap'}}>
             <Button variant={isTextWrap ? "secondary" : "ghost"} size="icon" onClick={onWrapTextToggle} aria-label="Toggle Text Wrap">
                 <WrapText className="h-4 w-4" />
