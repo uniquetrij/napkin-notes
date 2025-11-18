@@ -25,26 +25,27 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
     const editor = editorRef.current;
     if (!editor) return;
 
-    // This logic counts direct child block-level elements of the editor.
-    // It's more stable than trying to calculate wrapped lines.
     const childNodes = editor.childNodes;
     let count = 0;
+
     if (childNodes.length === 0) {
-      count = 1;
+        count = 1;
     } else {
         childNodes.forEach(node => {
-            // Count element nodes and non-empty text nodes that are direct children
             if (node.nodeType === Node.ELEMENT_NODE) {
+                // Treat each block-level element as a line
                 count++;
             } else if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim() !== '') {
+                // This case handles text nodes directly inside the editor, which is rare
+                // but we can count them as a line.
                 count++;
             }
         });
     }
 
-    // A special case for a single <p><br></p> which means one empty line.
-    if (childNodes.length === 1 && (childNodes[0] as HTMLElement).tagName === 'P' && ((childNodes[0] as HTMLElement).innerHTML === '<br>' || (childNodes[0] as HTMLElement).innerHTML === '')) {
-      count = 1;
+    // If the editor is empty but contains an empty paragraph, it's still one line.
+    if (count === 0 && editor.innerHTML.includes('<p>')) {
+        count = 1;
     }
 
 
@@ -230,7 +231,7 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
       <div className="flex flex-1 relative">
         <div 
           ref={lineNumbersRef}
-          className="w-12 font-mono text-right pr-3 py-[1.125rem] text-muted-foreground select-none bg-muted/30 overflow-hidden"
+          className="w-12 font-mono text-right pr-3 py-4 text-muted-foreground select-none bg-muted/30 overflow-hidden"
           aria-hidden="true"
           style={{ lineHeight: '1.7rem' }}
         >
@@ -249,7 +250,8 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
           suppressContentEditableWarning
           className={cn(
             "prose prose-slate dark:prose-invert max-w-none flex-1 p-4 focus:outline-none overflow-y-auto",
-            "prose-p:my-0 prose-h1:my-0 prose-h2:my-0 prose-h3:my-0 prose-blockquote:my-0 prose-ul:my-0 prose-ol:my-0 prose-pre:my-0",
+            // This is the key change: ensure all block elements have consistent vertical spacing
+            "prose-p:my-0 prose-h1:my-0 prose-h2:my-0 prose-h3:my-0 prose-blockquote:my-0 prose-ul:my-0 prose-ol:my-0 prose-pre:my-0 prose-p:min-h-[1.7rem]",
             !isTextWrap && "whitespace-pre",
             isDragging && 'opacity-50'
           )}
@@ -263,5 +265,3 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
 };
 
 export default Editor;
-
-    
