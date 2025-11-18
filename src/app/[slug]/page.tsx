@@ -412,7 +412,7 @@ export default function NotePage() {
         </div>
       </aside>
 
-      <main className="flex-1 w-full flex flex-col py-8 px-4 sm:px-8 bg-background">
+      <main className="flex-1 w-full flex flex-col bg-background">
         <div className="w-full mx-auto flex-1 flex flex-col">
           {isLoading ? (
             <div className="space-y-4 pt-4">
