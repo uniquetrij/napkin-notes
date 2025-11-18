@@ -193,7 +193,7 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
   };
 
   return (
-    <div className={cn("flex flex-col h-full bg-card rounded-lg border shadow-sm relative", className)}>
+    <div className={cn("flex flex-col h-full bg-card rounded-lg relative", className)}>
        {isDragging && (
         <div className="absolute inset-0 bg-primary/10 border-2 border-dashed border-primary rounded-lg flex items-center justify-center pointer-events-none z-10">
           <p className="text-primary font-semibold">Drop file to upload</p>
@@ -216,7 +216,7 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
       <div className="flex flex-1 relative">
         <div 
           ref={lineNumbersRef}
-          className="w-12 font-mono text-right pr-2 py-6 text-muted-foreground select-none bg-muted/50 rounded-bl-lg overflow-hidden border-r"
+          className="w-12 font-mono text-right pr-2 py-6 text-muted-foreground select-none bg-muted/50 rounded-bl-lg overflow-hidden"
           aria-hidden="true"
           style={{ lineHeight: '1.7' }}
         >
