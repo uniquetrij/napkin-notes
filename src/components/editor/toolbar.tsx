@@ -48,6 +48,15 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
     { icon: Redo, cmd: 'redo', name: 'Redo' },
   ];
 
+  const inlineCommands = [
+    { icon: Bold, cmd: 'bold', name: 'Bold' },
+    { icon: Italic, cmd: 'italic', name: 'Italic' },
+    { icon: Underline, cmd: 'underline', name: 'Underline' },
+    { icon: Strikethrough, cmd: 'strikethrough', name: 'Strikethrough' },
+    { icon: Superscript, cmd: 'superscript', name: 'Superscript' },
+    { icon: Subscript, cmd: 'subscript', name: 'Subscript' },
+  ];
+
   const blockCommands = [
     { icon: Heading1, cmd: 'formatBlock', val: 'h1', name: 'Heading 1'},
     { icon: Heading2, cmd: 'formatBlock', val: 'h2', name: 'Heading 2'},
@@ -59,15 +68,6 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
     { icon: Outdent, cmd: 'outdent', name: 'Outdent' },
     { icon: Indent, cmd: 'indent', name: 'Indent' },
     { icon: Minus, cmd: 'insertHorizontalRule', name: 'Horizontal Rule' },
-  ];
-
-  const inlineCommands = [
-    { icon: Bold, cmd: 'bold', name: 'Bold' },
-    { icon: Italic, cmd: 'italic', name: 'Italic' },
-    { icon: Underline, cmd: 'underline', name: 'Underline' },
-    { icon: Strikethrough, cmd: 'strikethrough', name: 'Strikethrough' },
-    { icon: Superscript, cmd: 'superscript', name: 'Superscript' },
-    { icon: Subscript, cmd: 'subscript', name: 'Subscript' },
   ];
   
   const insertCommands = [
@@ -101,17 +101,17 @@ const EditorToolbar = ({ onWrapTextToggle, isTextWrap, onAttachFile, onClear }: 
           </TooltipButton>
         ))}
         <Separator orientation="vertical" className="h-6 mx-1" />
-        {blockCommands.map(c => (
-           <TooltipButton key={c.name} command={c}>
-            <Button variant="ghost" size="icon" onClick={() => execCmd(c.cmd, c.val)} aria-label={c.name}>
+        {inlineCommands.map(c => (
+          <TooltipButton key={c.cmd} command={c}>
+            <Button variant="ghost" size="icon" onClick={() => execCmd(c.cmd)} aria-label={c.name}>
               <c.icon className="h-4 w-4" />
             </Button>
           </TooltipButton>
         ))}
         <Separator orientation="vertical" className="h-6 mx-1" />
-        {inlineCommands.map(c => (
-          <TooltipButton key={c.cmd} command={c}>
-            <Button variant="ghost" size="icon" onClick={() => execCmd(c.cmd)} aria-label={c.name}>
+        {blockCommands.map(c => (
+           <TooltipButton key={c.name} command={c}>
+            <Button variant="ghost" size="icon" onClick={() => execCmd(c.cmd, c.val)} aria-label={c.name}>
               <c.icon className="h-4 w-4" />
             </Button>
           </TooltipButton>
