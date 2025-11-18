@@ -289,7 +289,7 @@ export default function NotePage() {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="w-16 bg-card border-r flex flex-col items-center py-4 space-y-4">
+      <aside className="w-16 bg-card border-r flex flex-col items-center py-2 space-y-2">
         <Button variant="ghost" size="icon" onClick={() => router.push('/')} title="Home">
           <Home className="h-5 w-5" />
         </Button>
