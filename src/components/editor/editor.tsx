@@ -216,7 +216,7 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
       <div className="flex flex-1 relative">
         <div 
           ref={lineNumbersRef}
-          className="w-12 text-right pr-2 py-6 text-muted-foreground select-none bg-card rounded-bl-lg overflow-hidden"
+          className="w-12 font-mono text-right pr-2 py-6 text-muted-foreground select-none bg-muted/50 rounded-bl-lg overflow-hidden border-r"
           aria-hidden="true"
           style={{ lineHeight: '1.7' }}
         >

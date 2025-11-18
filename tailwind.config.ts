@@ -19,6 +19,7 @@ export default {
       fontFamily: {
         body: ['Literata', 'serif'],
         headline: ['Space Grotesk', 'sans-serif'],
+        mono: ['"Space Grotesk"', 'monospace'],
       },
       colors: {
         border: "hsl(var(--border))",
