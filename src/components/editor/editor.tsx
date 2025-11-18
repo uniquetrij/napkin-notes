@@ -12,47 +12,19 @@ interface EditorProps {
 
 const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
   const editorRef = useRef<HTMLDivElement>(null);
-  const lineNumbersRef = useRef<HTMLDivElement>(null);
+  const rulerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isTextWrap, setIsTextWrap] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
-  const [lineCount, setLineCount] = useState(1);
 
   // To prevent re-rendering on every content change from user input
   const isUserTyping = useRef(false);
 
-  const updateLineNumbers = useCallback(() => {
+  const syncScroll = useCallback(() => {
     const editor = editorRef.current;
-    if (!editor) return;
-
-    const childNodes = editor.childNodes;
-    let count = 0;
-
-    if (childNodes.length === 0) {
-        count = 1;
-    } else {
-        childNodes.forEach(node => {
-            if (node.nodeType === Node.ELEMENT_NODE) {
-                // Treat each block-level element as a line
-                count++;
-            } else if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim() !== '') {
-                // This case handles text nodes directly inside the editor, which is rare
-                // but we can count them as a line.
-                count++;
-            }
-        });
-    }
-
-    // If the editor is empty but contains an empty paragraph, it's still one line.
-    if (count === 0 && editor.innerHTML.includes('<p>')) {
-        count = 1;
-    }
-
-
-    setLineCount(Math.max(1, count));
-
-    if (lineNumbersRef.current) {
-        lineNumbersRef.current.scrollTop = editor.scrollTop;
+    const ruler = rulerRef.current;
+    if (editor && ruler) {
+      ruler.scrollTop = editor.scrollTop;
     }
   }, []);
 
@@ -61,7 +33,6 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
     const editor = editorRef.current;
     if (editor && !isUserTyping.current && editor.innerHTML !== content) {
       editor.innerHTML = content;
-      updateLineNumbers();
     }
     if(isUserTyping.current) {
         isUserTyping.current = false;
@@ -74,39 +45,21 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
       const editor = editorRef.current;
       if (!editor) return;
 
-      const observer = new MutationObserver(() => {
-          updateLineNumbers();
-      });
-
-      observer.observe(editor, {
-          childList: true,
-          subtree: true,
-          characterData: true,
-      });
+      editor.addEventListener('scroll', syncScroll);
       
-      const handleScroll = () => {
-        if (lineNumbersRef.current) {
-            lineNumbersRef.current.scrollTop = editor.scrollTop;
-        }
-      };
-      
-      editor.addEventListener('scroll', handleScroll);
-      
-      // Initial update
-      updateLineNumbers();
+      // Initial sync
+      syncScroll();
 
       return () => {
-        observer.disconnect();
-        editor.removeEventListener('scroll', handleScroll);
+        editor.removeEventListener('scroll', syncScroll);
       }
-  }, [updateLineNumbers]);
+  }, [syncScroll]);
 
 
   const handleInput = () => {
     if (editorRef.current) {
       isUserTyping.current = true;
       onChange(editorRef.current.innerHTML);
-      updateLineNumbers();
     }
   };
   
@@ -229,16 +182,37 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, className }) => {
         accept="image/*,video/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
       />
       <div className="flex flex-1 relative">
-        <div 
-          ref={lineNumbersRef}
-          className="w-12 font-mono text-right pr-3 py-4 text-muted-foreground select-none bg-muted/30 overflow-hidden"
+        <div
+          ref={rulerRef}
           aria-hidden="true"
-          style={{ lineHeight: '1.7rem' }}
+          className="w-12 flex-shrink-0 select-none overflow-hidden bg-muted/30"
         >
-          {Array.from({ length: lineCount }, (_, i) => (
-            <div key={i}>{i + 1}</div>
-          ))}
+            <div
+                className="w-full h-full bg-repeat-y"
+                style={{
+                    backgroundImage: `linear-gradient(
+                        to bottom,
+                        hsl(var(--border)) 1px,
+                        transparent 1px,
+                        transparent 0.84rem,
+                        hsl(var(--border)) 0.84rem,
+                        transparent 0.85rem,
+                        transparent 1.69rem,
+                        hsl(var(--border)) 1.69rem,
+                        transparent 1.7rem
+                    )`,
+                    backgroundSize: '100% 1.7rem',
+                    paddingTop: '0.85rem'
+                }}
+            >
+                {Array.from({ length: 100 }).map((_, i) => (
+                    <div key={i} className="relative text-right pr-1 font-mono text-xs text-muted-foreground" style={{height: '3.4rem'}}>
+                       {i+1}
+                    </div>
+                ))}
+            </div>
         </div>
+
         <div
           ref={editorRef}
           onInput={handleInput}
